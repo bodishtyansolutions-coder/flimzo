@@ -2,6 +2,7 @@ import Link from "next/link";
 import { count, desc, eq } from "drizzle-orm";
 import { Crown, Coins, Bookmark, Clock, LifeBuoy, Shield, ChevronRight, Settings, Receipt, Lock } from "@/components/icons";
 import { ProfileCard } from "@/components/account/profile";
+import { VerifyEmailBanner } from "@/components/auth/forms";
 import { requireViewer } from "@/lib/session";
 import { getWallet } from "@/lib/wallet";
 import { getDb, schema as s } from "@/lib/db";
@@ -10,7 +11,8 @@ import { getPrefs } from "@/lib/prefs";
 
 export const metadata = { title: "Account" };
 
-export default async function Account() {
+export default async function Account({ searchParams }: { searchParams: Promise<{ verified?: string; error?: string }> }) {
+  const sp = await searchParams;
   const v = await requireViewer("/account");
   const w = await getWallet(v.id);
   const prefs = await getPrefs(v.id);
@@ -34,6 +36,9 @@ export default async function Account() {
   if (v.role === "admin" || v.role === "support") links.push(["/admin", "Admin panel", "Content, users, revenue and support inbox", <Shield key="a" size={18} />]);
   return (
     <>
+      {sp.verified && !sp.error && u.emailVerified && <p className="rounded-[16px] bg-good/10 px-5 py-4 text-sm text-good">Email confirmed. Thanks!</p>}
+      {sp.error && <p className="rounded-[16px] bg-bad/10 px-5 py-4 text-sm text-bad">That confirmation link has expired. Send yourself a new one below.</p>}
+      {!u.emailVerified && <VerifyEmailBanner email={u.email} />}
       <ProfileCard name={v.name} email={v.email} avatar={prefs.avatar} since={u.createdAt.toLocaleDateString("en-US", { month: "long", year: "numeric" })} />
 
       <section className="card relative overflow-hidden p-6 sm:p-7">

@@ -39,6 +39,16 @@ export function LoginForm() {
   const next = safePath(useSearchParams().get("next"));
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<"password" | "link">("password");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  if (sentTo)
+    return (
+      <div className="hairline rounded-[16px] p-6 text-center">
+        <p className="font-semibold">Check your inbox</p>
+        <p className="mt-2 text-sm text-mute">We sent a sign-in link to <span className="text-white">{sentTo}</span>. It works once, for 15 minutes.</p>
+        <button type="button" onClick={() => { setSentTo(null); setMode("password"); }} className="mt-4 text-[13px] text-white/55 underline-offset-4 hover:text-white hover:underline">Use my password instead</button>
+      </div>
+    );
   return (
     <form
       className="space-y-4"
@@ -47,21 +57,31 @@ export function LoginForm() {
         setLoading(true);
         setError(null);
         const f = new FormData(e.currentTarget);
-        const { error } = await authClient.signIn.email({ email: String(f.get("email")), password: String(f.get("password")), rememberMe: true });
+        const email = String(f.get("email")).trim();
+        if (mode === "link") {
+          const { error } = await authClient.signIn.magicLink({ email, callbackURL: next, newUserCallbackURL: next, errorCallbackURL: "/login?link=expired" });
+          setLoading(false);
+          if (error) return setError(error.status === 429 ? "Too many links asked for. Try again in a few minutes." : error.message ?? "We couldn't send the link. Try again.");
+          return setSentTo(email);
+        }
+        const { error } = await authClient.signIn.email({ email, password: String(f.get("password")), rememberMe: true });
         setLoading(false);
-        if (error) return setError(error.message ?? "Those details don't match an account.");
+        if (error) return setError(error.status === 429 ? "Too many tries. Wait a minute and try again." : error.message ?? "Those details don't match an account.");
         router.push(next);
         router.refresh();
       }}
     >
       <Field label="Email" type="email" name="email" autoComplete="email" />
-      <Field label="Password" type="password" name="password" autoComplete="current-password" />
-      <div className="flex justify-end">
-        <Link href="/forgot-password" className="text-[13px] text-white/45 transition-colors hover:text-white">Forgot password?</Link>
+      {mode === "password" && <Field label="Password" type="password" name="password" autoComplete="current-password" />}
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" onClick={() => { setMode(mode === "password" ? "link" : "password"); setError(null); }} className="text-[13px] text-[#8db2ff] transition-colors hover:text-white">
+          {mode === "password" ? "Email me a sign-in link instead" : "Use my password instead"}
+        </button>
+        {mode === "password" && <Link href="/forgot-password" className="text-[13px] text-white/45 transition-colors hover:text-white">Forgot password?</Link>}
       </div>
       <ErrorText text={error} />
       <button className="btn btn-brand group h-[52px] w-full rounded-[12px] text-[15px]" disabled={loading}>
-        {loading ? <Loader2 className="animate-spin" size={18} /> : null} Sign in {!loading && <ArrowRight size={17} className="transition-transform duration-300 group-hover:translate-x-1" />}
+        {loading ? <Loader2 className="animate-spin" size={18} /> : null} {mode === "password" ? "Sign in" : "Send sign-in link"} {!loading && <ArrowRight size={17} className="transition-transform duration-300 group-hover:translate-x-1" />}
       </button>
     </form>
   );
@@ -81,10 +101,10 @@ export function SignupForm() {
         setLoading(true);
         setError(null);
         const f = new FormData(e.currentTarget);
-        const { error } = await authClient.signUp.email({ name: String(f.get("name")), email: String(f.get("email")), password: String(f.get("password")) });
+        const { error } = await authClient.signUp.email({ name: String(f.get("name")), email: String(f.get("email")).trim(), password: String(f.get("password")), callbackURL: "/account?verified=1" });
         if (error) {
           setLoading(false);
-          return setError(error.message ?? "We couldn't create your account.");
+          return setError(error.status === 429 ? "Too many sign-ups from here. Try again later." : error.message ?? "We couldn't create your account.");
         }
         const invite = String(f.get("invite") || "").trim();
         if (invite) await fetch("/api/referral", { method: "POST", body: JSON.stringify({ code: invite }), headers: { "content-type": "application/json" } });
@@ -161,5 +181,27 @@ export function ResetForm() {
         {loading ? <Loader2 className="animate-spin" size={18} /> : null} Save new password {!loading && <ArrowRight size={17} className="transition-transform duration-300 group-hover:translate-x-1" />}
       </button>
     </form>
+  );
+}
+
+/** Shown on the account page until the email is confirmed. */
+export function VerifyEmailBanner({ email }: { email: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  return (
+    <div className="flex flex-col gap-3 rounded-[16px] border border-warn/30 bg-warn/[0.08] px-5 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-white/80">Confirm your email so you can always get back into your account. We sent a link to <span className="text-white">{email}</span>.</p>
+      <button
+        type="button"
+        disabled={state === "sending" || state === "sent"}
+        onClick={async () => {
+          setState("sending");
+          const { error } = await authClient.sendVerificationEmail({ email, callbackURL: "/account?verified=1" });
+          setState(error ? "error" : "sent");
+        }}
+        className="btn btn-glass btn-sm shrink-0"
+      >
+        {state === "sending" ? "Sending…" : state === "sent" ? "Link sent" : state === "error" ? "Try again later" : "Send a new link"}
+      </button>
+    </div>
   );
 }

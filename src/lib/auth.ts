@@ -5,9 +5,10 @@ import { nextCookies } from "better-auth/next-js";
 import { eq, sql } from "drizzle-orm";
 import { dbHandle, getDb, schema } from "./db";
 import { env } from "./env";
-import { sendEmail } from "./email";
+import { magicLink } from "better-auth/plugins";
+import { magicLinkEmail, passwordChangedEmail, resetPasswordEmail, verifyEmail, welcomeEmail } from "./auth-emails";
 import { WELCOME_BONUS } from "./products";
-import { authRateLimitStorage, escapeHtml } from "./rate-limit";
+import { authRateLimitStorage } from "./rate-limit";
 
 const prod = process.env.NODE_ENV === "production";
 const secret = process.env.BETTER_AUTH_SECRET;
@@ -45,6 +46,8 @@ export const auth = betterAuth({
       "/forget-password": { window: 3600, max: 5 },
       "/reset-password": { window: 600, max: 10 },
       "/change-password": { window: 600, max: 10 },
+      "/sign-in/magic-link": { window: 600, max: 5 },
+      "/send-verification-email": { window: 600, max: 3 },
       "/get-session": false,
     },
   },
@@ -61,12 +64,24 @@ export const auth = betterAuth({
     minPasswordLength: 8,
     maxPasswordLength: 128,
     revokeSessionsOnPasswordReset: true,
+    resetPasswordTokenExpiresIn: 60 * 60,
     sendResetPassword: async ({ user, url }) => {
-      await sendEmail(
-        user.email,
-        "Reset your Flimzo password",
-        `<p>Hi ${escapeHtml(user.name)},</p><p>Tap the link below to choose a new password. It expires in one hour.</p><p><a href="${url}">Reset password</a></p><p>If you didn't ask for this, you can ignore this email.</p>`,
-      );
+      await resetPasswordEmail(user, url);
+    },
+    onPasswordReset: async ({ user }) => {
+      await passwordChangedEmail(user);
+    },
+  },
+  // Every new email account gets a confirmation link. Watching isn't blocked while it's unconfirmed.
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    expiresIn: 60 * 60 * 24,
+    sendVerificationEmail: async ({ user, url }) => {
+      await verifyEmail(user, url);
+    },
+    afterEmailVerification: async (user) => {
+      await welcomeEmail(user);
     },
   },
   socialProviders: {
@@ -122,7 +137,16 @@ export const auth = betterAuth({
       },
     },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    // passwordless sign-in: a one-time link by email, valid for 15 minutes
+    magicLink({
+      expiresIn: 60 * 15,
+      sendMagicLink: async ({ email, url }) => {
+        await magicLinkEmail(email, url);
+      },
+    }),
+    nextCookies(),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;
