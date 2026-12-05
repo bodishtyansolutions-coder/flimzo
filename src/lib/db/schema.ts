@@ -511,7 +511,7 @@ export const affiliate = pgTable(
       .notNull()
       .unique()
       .references(() => user.id, { onDelete: "cascade" }),
-    handle: text("handle").notNull().unique(), // flimzo.com/<handle>
+    handle: text("handle").notNull().unique(), // flimza.com/<handle>
     status: text("status").notNull().default("pending"), // pending | approved | rejected | paused
     displayName: text("display_name").notNull(),
     email: text("email").notNull(),
@@ -524,7 +524,7 @@ export const affiliate = pgTable(
     socials: jsonb("socials").$type<AffiliateSocials>().notNull().default({}),
     audience: text("audience").notNull().default(""), // follower range
     niche: text("niche").notNull().default(""),
-    pitch: text("pitch").notNull().default(""), // how they plan to promote Flimzo
+    pitch: text("pitch").notNull().default(""), // how they plan to promote Flimza
     payoutMethod: text("payout_method").notNull().default("paypal"), // paypal | wise | other
     payoutEmail: text("payout_email").notNull().default(""),
     rate: integer("rate"), // percent; null = program default
@@ -631,7 +631,7 @@ export const storyVote = pgTable(
 
 /* ───────── Share Your Story ───────── */
 
-/** Public profile for every account: flimzo.com/u/<handle>. */
+/** Public profile for every account: flimza.com/u/<handle>. */
 export const profile = pgTable("profile", {
   userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
   handle: text("handle").notNull().unique(),

@@ -133,7 +133,7 @@ export function Rewards(p: { name: string; ladder: number[]; streak: number; che
           </div>
           <button
             onClick={async () => {
-              if (navigator.share) await navigator.share({ title: "Join me on Flimzo", text: `Use my code ${p.referralCode} for ${p.referralBonus} free coins`, url: link }).catch(() => {});
+              if (navigator.share) await navigator.share({ title: "Join me on Flimza", text: `Use my code ${p.referralCode} for ${p.referralBonus} free coins`, url: link }).catch(() => {});
               else {
                 await navigator.clipboard.writeText(link);
                 setCopied(true);

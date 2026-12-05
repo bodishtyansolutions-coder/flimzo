@@ -10,7 +10,7 @@ type Sess = { id: string; token: string; userAgent?: string | null; ipAddress?: 
 function device(ua?: string | null) {
   const u = ua ?? "";
   const os = /iPhone|iPad/.test(u) ? "iPhone or iPad" : /Android/.test(u) ? "Android" : /Mac OS X/.test(u) ? "Mac" : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "Unknown device";
-  const br = /Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : /Flimzo/.test(u) ? "Flimzo app" : "Browser";
+  const br = /Edg\//.test(u) ? "Edge" : /Chrome\//.test(u) ? "Chrome" : /Firefox\//.test(u) ? "Firefox" : /Safari\//.test(u) ? "Safari" : /Flimza/.test(u) ? "Flimza app" : "Browser";
   return { label: `${br} on ${os}`, mobile: /iPhone|Android|Mobile/.test(u) };
 }
 

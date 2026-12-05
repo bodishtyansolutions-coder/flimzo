@@ -6,8 +6,8 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 export type DB = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 type Holder = { db?: DB; ready?: Promise<void>; migrated?: number; demo?: string };
-const g = globalThis as unknown as { __flimzo?: Holder };
-const holder: Holder = (g.__flimzo ??= {});
+const g = globalThis as unknown as { __flimza?: Holder };
+const holder: Holder = (g.__flimza ??= {});
 
 export const usingLocalDb = !process.env.DATABASE_URL;
 

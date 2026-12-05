@@ -28,7 +28,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<{
       {partner && (
         <div className="mb-8 flex items-center gap-3 rounded-[16px] border border-accent/40 bg-accent/10 px-4 py-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[image:var(--brand-gradient)] text-xs font-semibold">{partner.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>
-          <p className="text-sm text-white/80"><b className="font-semibold text-white">{partner.name}</b> gave you {partner.days === 30 ? "a free month" : `${partner.days} free days`} of Flimzo Pass. Create your account to claim it.</p>
+          <p className="text-sm text-white/80"><b className="font-semibold text-white">{partner.name}</b> gave you {partner.days === 30 ? "a free month" : `${partner.days} free days`} of Flimza Pass. Create your account to claim it.</p>
         </div>
       )}
       <p className="eyebrow">Create account</p>

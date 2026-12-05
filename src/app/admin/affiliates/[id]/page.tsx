@@ -64,7 +64,7 @@ export default async function PartnerDetail({ params }: { params: Promise<{ id: 
               <li key={k}><span className="inline-block w-24 capitalize text-white/50">{k === "x" ? "X" : k}</span><a href={u} target="_blank" rel="noreferrer noopener" className="text-[#8fb3ff] hover:underline">{u.replace(/^https?:\/\//, "")}</a></li>
             ))}
           </ul>
-          <p className="mt-4 text-xs text-white/45">How they&apos;ll promote Flimzo</p>
+          <p className="mt-4 text-xs text-white/45">How they&apos;ll promote Flimza</p>
           <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-white/80">{a.pitch}</p>
           {a.reviewNote && <p className="mt-4 rounded-[10px] bg-white/[0.04] px-3 py-2 text-xs text-white/60">Note sent: {a.reviewNote}</p>}
         </Panel>

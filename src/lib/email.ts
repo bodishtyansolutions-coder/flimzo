@@ -3,15 +3,15 @@ import { env } from "./env";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-/** Flimzo's email frame: dark, simple, readable in every mail app (tables + inline styles only). */
+/** Flimza's email frame: dark, simple, readable in every mail app (tables + inline styles only). */
 export function layout(body: string, opts: { preheader?: string } = {}) {
   const site = env.appUrl.replace(/\/$/, "");
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Flimzo</title></head>
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Flimza</title></head>
 <body style="margin:0;padding:0;background:#000;color:#e9e9ee;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
 ${opts.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(opts.preheader)}</div>` : ""}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#000;"><tr><td align="center" style="padding:40px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
-<tr><td style="padding:0 4px 28px;font-size:26px;font-weight:700;letter-spacing:-0.04em;color:#fff;">flimzo</td></tr>
+<tr><td style="padding:0 4px 28px;font-size:26px;font-weight:700;letter-spacing:-0.04em;color:#fff;">flimza</td></tr>
 <tr><td style="background:#0b0b0e;border:1px solid #1d1d22;border-radius:20px;padding:36px 32px;font-size:15px;line-height:1.6;color:#d6d6dc;">${body}</td></tr>
 <tr><td style="padding:24px 4px 0;font-size:12px;line-height:1.6;color:#6b6b74;">
 CarrieX Labs LLC · 1012 Marquez Place, Ste. 106-B, Santa Fe, NM 87505, United States<br>
@@ -40,20 +40,20 @@ const toText = (html: string) =>
 
 /**
  * Sends one email through Resend. Without RESEND_API_KEY the email is printed to the server log instead,
- * so sign-up and password reset can be tried locally. Plain HTML fragments get the Flimzo frame automatically.
+ * so sign-up and password reset can be tried locally. Plain HTML fragments get the Flimza frame automatically.
  */
 export async function sendEmail(to: string, subject: string, html: string, opts: { preheader?: string; replyTo?: string } = {}) {
   const full = /<html[\s>]/i.test(html) ? html : layout(html, opts);
   if (!env.resendKey) {
-    if (process.env.NODE_ENV === "production") console.warn("[flimzo:email] RESEND_API_KEY is not set: email not sent", { to: to.replace(/(.).+@/, "$1***@"), subject });
-    else console.log(`\n[flimzo:email] To: ${to}\nSubject: ${subject}\n${toText(html)}\n`);
+    if (process.env.NODE_ENV === "production") console.warn("[flimza:email] RESEND_API_KEY is not set: email not sent", { to: to.replace(/(.).+@/, "$1***@"), subject });
+    else console.log(`\n[flimza:email] To: ${to}\nSubject: ${subject}\n${toText(html)}\n`);
     return { ok: false as const, skipped: true };
   }
   const { Resend } = await import("resend");
   const resend = new Resend(env.resendKey);
   const { error } = await resend.emails.send({ from: env.emailFrom, to, subject, html: full, text: toText(html), ...(opts.replyTo ? { replyTo: opts.replyTo } : {}) });
   if (error) {
-    console.error("[flimzo:email] send failed", error.name, error.message);
+    console.error("[flimza:email] send failed", error.name, error.message);
     return { ok: false as const, error: error.message };
   }
   return { ok: true as const };

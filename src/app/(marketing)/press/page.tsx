@@ -7,7 +7,7 @@ export const metadata = { title: "Press" };
 export default function Press() {
   return (
     <div className="px-page mx-auto max-w-[1200px]">
-      <PageHero eyebrow="Press" title={<>Writing about <span className="text-white/40">Flimzo?</span></>} sub="Here's what you need. For interviews, screeners or anything else, write to our press team." />
+      <PageHero eyebrow="Press" title={<>Writing about <span className="text-white/40">Flimza?</span></>} sub="Here's what you need. For interviews, screeners or anything else, write to our press team." />
       <div className="grid gap-3 lg:grid-cols-3">
         <section className="card p-7 lg:col-span-2">
           <p className="eyebrow">Fact sheet</p>
@@ -15,7 +15,7 @@ export default function Press() {
             {[
               ["What", "A streaming service for vertical series, with episodes of about 90 seconds."],
               ["Where", `Web at ${COMPANY.domain}, with iOS and Android apps on the way.`],
-              ["Price", "The first 6 episodes of every series are free. Then coins per episode, or Flimzo Pass for everything."],
+              ["Price", "The first 6 episodes of every series are free. Then coins per episode, or Flimza Pass for everything."],
               ["Company", `${COMPANY.legalName}, ${COMPANY.address[1]}`],
             ].map(([k, v]) => (
               <div key={k}>

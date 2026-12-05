@@ -23,7 +23,7 @@ async function partnerOffer() {
   return { days: (await getAffiliateSettings()).trialDays, partner: a.displayName, handle: a.handle };
 }
 
-export const metadata = { title: "Pricing", description: "Watch 6 episodes of every series free. Unlock more with coins or go unlimited with Flimzo Pass." };
+export const metadata = { title: "Pricing", description: "Watch 6 episodes of every series free. Unlock more with coins or go unlimited with Flimza Pass." };
 
 export default async function Pricing({ searchParams }: { searchParams: Promise<{ back?: string }> }) {
   const back = (await searchParams).back;
@@ -39,7 +39,7 @@ export default async function Pricing({ searchParams }: { searchParams: Promise<
           p.kind === "pass" ? (
             <Reveal key={p.id} delay={i * 0.08} className={cn("relative flex flex-col rounded-[20px] p-8", p.id === "pass_month" ? "card border-accent/60 bg-[linear-gradient(180deg,rgba(0,87,255,0.14),#070709_55%)] shadow-[0_30px_90px_-40px_rgba(0,87,255,0.8)]" : "card")}>
               {p.badge && <span className="pill absolute -top-3 left-8 bg-[image:var(--brand-gradient)] font-semibold">{p.badge}</span>}
-              <p className="flex items-center gap-2 font-semibold"><Crown size={18} className="text-flame" /> Flimzo Pass {p.name}</p>
+              <p className="flex items-center gap-2 font-semibold"><Crown size={18} className="text-flame" /> Flimza Pass {p.name}</p>
               {offer && p.id === "pass_month" ? (
                 <>
                   <p className="mt-6 text-5xl font-semibold tracking-tight">$0</p>

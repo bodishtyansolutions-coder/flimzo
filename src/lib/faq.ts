@@ -1,12 +1,12 @@
 export type Faq = { q: string; a: string; topic: string };
 
 export const FAQ: Faq[] = [
-  { topic: "Getting started", q: "What is Flimzo?", a: "Flimzo is a streaming service for vertical series: gripping stories told in episodes of about 90 seconds, made to watch on your phone. You can also watch on any computer at flimzo.com." },
-  { topic: "Getting started", q: "Is Flimzo free?", a: "Yes. The first 6 episodes of every series are free, and you can watch episode 1 without an account. After that you can unlock episodes with coins or get Flimzo Pass for unlimited viewing." },
+  { topic: "Getting started", q: "What is Flimza?", a: "Flimza is a streaming service for vertical series: gripping stories told in episodes of about 90 seconds, made to watch on your phone. You can also watch on any computer at flimza.com." },
+  { topic: "Getting started", q: "Is Flimza free?", a: "Yes. The first 6 episodes of every series are free, and you can watch episode 1 without an account. After that you can unlock episodes with coins or get Flimza Pass for unlimited viewing." },
   { topic: "Getting started", q: "Which devices can I watch on?", a: "Any modern browser on phone, tablet or computer. Your progress syncs across devices when you are logged in. Our iOS and Android apps are coming soon." },
   { topic: "Coins and Pass", q: "How do coins work?", a: "Each locked episode costs 25 coins to unlock, and once unlocked it is yours to rewatch anytime. You get 100 coins when you sign up, earn more through daily check-ins and missions, or buy coin packs in your Wallet. Bonus coins are spent before purchased coins." },
-  { topic: "Coins and Pass", q: "What is Flimzo Pass?", a: "Flimzo Pass unlocks every episode of every series, in full HD, with early access to new drops. It is available weekly ($6.99, first week $2.99), monthly ($19.99) or yearly ($79.99)." },
-  { topic: "Coins and Pass", q: "How do I cancel Flimzo Pass?", a: "Open Account, then Billing, and choose Cancel Pass. You keep the Pass until the end of the period you paid for, and you can resume it any time before then." },
+  { topic: "Coins and Pass", q: "What is Flimza Pass?", a: "Flimza Pass unlocks every episode of every series, in full HD, with early access to new drops. It is available weekly ($6.99, first week $2.99), monthly ($19.99) or yearly ($79.99)." },
+  { topic: "Coins and Pass", q: "How do I cancel Flimza Pass?", a: "Open Account, then Billing, and choose Cancel Pass. You keep the Pass until the end of the period you paid for, and you can resume it any time before then." },
   { topic: "Coins and Pass", q: "Do bonus coins expire?", a: "Bonus coins from check-ins, missions and invites can expire 30 days after you earn them. Purchased coins never expire." },
   { topic: "Coins and Pass", q: "Can I get a refund?", a: "Coins that you bought and have not spent can be refunded within 14 days of purchase. Pass charges can be refunded within 48 hours if you have not watched locked episodes. See our Refund Policy or contact support." },
   { topic: "Rewards", q: "How do daily check-ins work?", a: "Open Rewards once a day and tap Check in. Rewards grow each day of your streak, from 10 coins on day 1 up to 80 coins on day 7, then the streak starts again. Missing a day resets the streak." },

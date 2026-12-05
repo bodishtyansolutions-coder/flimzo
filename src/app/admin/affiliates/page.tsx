@@ -38,7 +38,7 @@ export default async function AffiliateOverview() {
         <Kpi label="Ready to pay" value={money(sum("availableCents"))} sub={`${owed} partner${owed === 1 ? "" : "s"} over the ${money(settings.minPayoutCents)} minimum`} />
         <Kpi label="In refund window" value={money(sum("pendingCents"))} sub={`Unlocks after ${settings.holdDays} days`} />
         <Kpi label="Paid out" value={money(sum("paidCents"))} sub="All time" />
-        <Kpi label="Net to Flimzo" value={money(sum("revenueCents") - sum("earnedCents"))} sub={`After the ${settings.rate}% partner share`} />
+        <Kpi label="Net to Flimza" value={money(sum("revenueCents") - sum("earnedCents"))} sub={`After the ${settings.rate}% partner share`} />
       </div>
 
       {pending.length > 0 && (
@@ -46,7 +46,7 @@ export default async function AffiliateOverview() {
           <ul className="divide-y divide-white/[0.06] text-sm">
             {pending.slice(0, 5).map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
-                <Link href={`/admin/affiliates/${a.id}`} className="font-medium hover:underline">{a.displayName} <span className="font-normal text-white/45">flimzo.com/{a.handle}</span></Link>
+                <Link href={`/admin/affiliates/${a.id}`} className="font-medium hover:underline">{a.displayName} <span className="font-normal text-white/45">flimza.com/{a.handle}</span></Link>
                 <span className="text-white/45">{a.audience} · {timeAgo(a.createdAt)}</span>
               </li>
             ))}
@@ -82,7 +82,7 @@ export default async function AffiliateOverview() {
             </table>
           </div>
         ) : (
-          <p className="text-sm text-white/50">No approved partners yet. Share <Link href="/partners" className="underline">flimzo.com/partners</Link> to get applications.</p>
+          <p className="text-sm text-white/50">No approved partners yet. Share <Link href="/partners" className="underline">flimza.com/partners</Link> to get applications.</p>
         )}
       </Panel>
 

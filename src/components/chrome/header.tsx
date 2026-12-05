@@ -83,7 +83,7 @@ export function Header({ viewer, coins, pass }: { viewer: ChromeViewer; coins: n
 
           {!pass && (
             <Link href={viewer ? "/pricing" : "/signup?next=/pricing"} className="btn btn-brand btn-sm hidden sm:inline-flex">
-              Get Flimzo Pass
+              Get Flimza Pass
             </Link>
           )}
           {viewer ? (

@@ -6,7 +6,7 @@ export const metadata = { title: "Accessibility" };
 export default function Accessibility() {
   return (
     <Legal title="Accessibility" eyebrow="Accessibility statement">
-      <p>We want everyone to be able to enjoy Flimzo. We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.1 at level AA, and we test with keyboards, screen readers and zoom.</p>
+      <p>We want everyone to be able to enjoy Flimza. We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.1 at level AA, and we test with keyboards, screen readers and zoom.</p>
       <h2>What we support today</h2>
       <ul>
         <li>Full keyboard control of the player: space to play or pause, arrow keys to change episodes, M to mute.</li>

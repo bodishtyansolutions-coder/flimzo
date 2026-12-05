@@ -13,11 +13,11 @@ const HANDOFF = "__HANDOFF__";
 
 function systemPrompt() {
   const faq = FAQ.map((f) => `Q: ${f.q}\nA: ${f.a}`).join("\n\n");
-  const prices = PRODUCTS.map((p) => (p.kind === "coins" ? `${p.name} coin pack: ${p.coins}+${p.bonus} bonus coins for ${money(p.priceCents)}` : `Flimzo Pass ${p.name}: ${money(p.priceCents)} per ${p.interval}${p.introCents ? ` (first week ${money(p.introCents)})` : ""}`)).join("\n");
-  return `You are Flimzo Help, the support assistant for Flimzo (${COMPANY.domain}), a streaming service for vertical series with short episodes, operated by ${COMPANY.legalName}.
+  const prices = PRODUCTS.map((p) => (p.kind === "coins" ? `${p.name} coin pack: ${p.coins}+${p.bonus} bonus coins for ${money(p.priceCents)}` : `Flimza Pass ${p.name}: ${money(p.priceCents)} per ${p.interval}${p.introCents ? ` (first week ${money(p.introCents)})` : ""}`)).join("\n");
+  return `You are Flimza Help, the support assistant for Flimza (${COMPANY.domain}), a streaming service for vertical series with short episodes, operated by ${COMPANY.legalName}.
 Be warm, brief (2 to 4 sentences), and practical. Use plain language. Never invent policies, prices or account details that are not below.
 You cannot see or change accounts, payments or refunds. For anything that needs account access (refunds, billing problems, deleting an account, bugs, abuse reports) or if the user asks for a person, tell them you are connecting them with the team and end your reply with the exact token ${HANDOFF}.
-If asked whether you are a person, say you are Flimzo's automated help assistant and offer to connect them with someone from the team.
+If asked whether you are a person, say you are Flimza's automated help assistant and offer to connect them with someone from the team.
 Never describe yourself with the words "AI", "artificial intelligence", "model" or "chatbot".
 
 Prices:
@@ -102,7 +102,7 @@ export async function startConversation(owner: { userId?: string; guestId?: stri
     agentUnread: opts.status === "waiting",
   });
   if ((opts.channel ?? "chat") === "chat")
-    await db.insert(s.message).values({ conversationId: id, sender: "bot", authorName: "Flimzo Help", body: `Hi${owner.name ? ` ${owner.name.split(" ")[0]}` : ""}! I'm Flimzo Help. Ask me anything about watching, coins, Flimzo Pass or your account.` });
+    await db.insert(s.message).values({ conversationId: id, sender: "bot", authorName: "Flimza Help", body: `Hi${owner.name ? ` ${owner.name.split(" ")[0]}` : ""}! I'm Flimza Help. Ask me anything about watching, coins, Flimza Pass or your account.` });
   return id;
 }
 
@@ -122,7 +122,7 @@ export async function addUserMessage(conversationId: string, body: string, autho
     let reply = await botReply(history);
     const handoff = reply.includes(HANDOFF);
     reply = reply.replace(HANDOFF, "").trim();
-    await db.insert(s.message).values({ conversationId, sender: "bot", authorName: "Flimzo Help", body: reply });
+    await db.insert(s.message).values({ conversationId, sender: "bot", authorName: "Flimza Help", body: reply });
     if (handoff) await requestHuman(conversationId);
   }
 }
@@ -132,7 +132,7 @@ export async function requestHuman(conversationId: string) {
   const [c] = await db.select().from(s.conversation).where(eq(s.conversation.id, conversationId));
   if (!c || c.status === "waiting" || c.status === "open") return;
   await db.update(s.conversation).set({ status: "waiting", agentUnread: true, lastMessageAt: new Date() }).where(eq(s.conversation.id, conversationId));
-  await db.insert(s.message).values({ conversationId, sender: "system", body: "You're in the queue. Someone from the Flimzo team will reply here shortly. We usually answer within a few minutes during business hours." });
+  await db.insert(s.message).values({ conversationId, sender: "system", body: "You're in the queue. Someone from the Flimza team will reply here shortly. We usually answer within a few minutes during business hours." });
 }
 
 export async function agentReply(conversationId: string, agent: { id: string; name: string }, body: string) {
@@ -142,11 +142,11 @@ export async function agentReply(conversationId: string, agent: { id: string; na
   const [c] = await db.select().from(s.conversation).where(eq(s.conversation.id, conversationId));
   if (!c) return;
   if (c.status !== "open" || c.assignedTo !== agent.id)
-    await db.insert(s.message).values({ conversationId, sender: "system", body: `${agent.name.split(" ")[0]} from the Flimzo team joined the chat.` });
+    await db.insert(s.message).values({ conversationId, sender: "system", body: `${agent.name.split(" ")[0]} from the Flimza team joined the chat.` });
   await db.insert(s.message).values({ conversationId, sender: "agent", authorName: agent.name.split(" ")[0], body: text });
   await db.update(s.conversation).set({ status: "open", assignedTo: agent.id, agentUnread: false, lastMessageAt: new Date() }).where(eq(s.conversation.id, conversationId));
   if (c.channel === "form" && c.email) {
     const { sendEmail } = await import("./email");
-    await sendEmail(c.email, `Re: ${c.subject}`, `<p>${escapeHtml(text).replace(/\n/g, "<br/>")}</p><p>— ${escapeHtml(agent.name.split(" ")[0])}, Flimzo Support</p>`);
+    await sendEmail(c.email, `Re: ${c.subject}`, `<p>${escapeHtml(text).replace(/\n/g, "<br/>")}</p><p>— ${escapeHtml(agent.name.split(" ")[0])}, Flimza Support</p>`);
   }
 }

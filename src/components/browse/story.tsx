@@ -71,7 +71,7 @@ export function Story({ art, seriesCount, episodeCount }: { art: Art[]; seriesCo
   return (
     <section className="px-page relative mt-20 sm:mt-28">
       <motion.div {...reveal} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} className="max-w-3xl">
-        <p className="eyebrow">Flimzo / The format</p>
+        <p className="eyebrow">Flimza / The format</p>
         <h2 className="mt-4 text-balance text-[clamp(2.25rem,5vw,4.25rem)] font-semibold leading-[0.95] tracking-[-0.05em]">
           Cinema, re-cut for <span className="text-white/40">the screen in your hand.</span>
         </h2>

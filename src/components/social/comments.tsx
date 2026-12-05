@@ -145,7 +145,7 @@ function Row({ c, root, a, small }: { c: CommentView; root: CommentView; a: A; s
       <div className="min-w-0 flex-1">
         <p className="text-xs text-white/50">
           <span className="font-semibold text-white/90">{c.name}</span>
-          {c.staff && <span className="ml-1.5 rounded bg-accent/20 px-1 py-px text-[10px] font-semibold text-[#8fb3ff]">Flimzo</span>}
+          {c.staff && <span className="ml-1.5 rounded bg-accent/20 px-1 py-px text-[10px] font-semibold text-[#8fb3ff]">Flimza</span>}
           <span className="ml-1.5">{timeAgo(c.createdAt)}</span>
         </p>
         <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-white/90">{c.body}</p>

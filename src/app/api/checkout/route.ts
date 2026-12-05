@@ -45,7 +45,7 @@ export async function POST(req: Request) {
           customer,
           client_reference_id: v.id,
           metadata: { userId: v.id, productId: p.id },
-          line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: p.priceCents, product_data: { name: `Flimzo ${p.name}: ${p.coins + p.bonus} coins` } } }],
+          line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: p.priceCents, product_data: { name: `Flimza ${p.name}: ${p.coins + p.bonus} coins` } } }],
           success_url: success,
           cancel_url: `${env.appUrl}/wallet`,
           allow_promotion_codes: true,
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
           // partner offer: first month free, card required, renews automatically afterwards
           subscription_data: { metadata: { userId: v.id, productId: p.id }, ...(trial ? { trial_period_days: trial.days } : {}) },
           ...(trial ? { payment_method_collection: "always" as const } : {}),
-          line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: p.priceCents, recurring: { interval: p.interval }, product_data: { name: `Flimzo Pass (${p.name})` } } }],
+          line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: p.priceCents, recurring: { interval: p.interval }, product_data: { name: `Flimza Pass (${p.name})` } } }],
           ...(trial ? {} : p.introCents ? { discounts: [{ coupon: await introCoupon(p.id, p.priceCents - p.introCents) }] } : { allow_promotion_codes: true }),
           success_url: success,
           cancel_url: `${env.appUrl}/pricing`,
@@ -67,7 +67,7 @@ export async function POST(req: Request) {
 }
 
 async function introCoupon(productId: string, amountOff: number) {
-  const id = `flimzo_intro_${productId}`;
+  const id = `flimza_intro_${productId}`;
   try {
     await stripe!.coupons.retrieve(id);
   } catch {

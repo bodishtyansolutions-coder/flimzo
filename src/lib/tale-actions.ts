@@ -282,7 +282,7 @@ export const respondToDeal = guard(async (dealId: string, accept: boolean, signe
   await db.update(s.tale).set({ status: "production" }).where(eq(s.tale.id, d.taleId));
   if (d.optionCents > 0) await db.insert(s.taleEarning).values({ dealId: d.id, userId: v.id, kind: "option", amountCents: d.optionCents });
   await notify(admins, { kind: "tale_deal", title: `${name} signed the deal`, body: t?.title ?? "", href: `/admin/stories/${d.taleId}` });
-  await sendEmail(v.email, "Your Flimzo story deal is signed", `<p>Hi ${escapeHtml(v.name)},</p><p>Thank you for signing the Story Adaptation Agreement for <b>${escapeHtml(t?.title ?? "your story")}</b>. ${d.optionCents > 0 ? `Your option fee of ${money(d.optionCents)} is on its way, and you'll` : "You'll"} earn ${d.sharePct}% of the series' net revenue every month once it's out.</p><p>We'll keep you posted as the series is made. You can follow everything in your <a href="${env.appUrl}/u/me?tab=deals">profile</a>.</p><p>The Flimzo team</p>`);
+  await sendEmail(v.email, "Your Flimza story deal is signed", `<p>Hi ${escapeHtml(v.name)},</p><p>Thank you for signing the Story Adaptation Agreement for <b>${escapeHtml(t?.title ?? "your story")}</b>. ${d.optionCents > 0 ? `Your option fee of ${money(d.optionCents)} is on its way, and you'll` : "You'll"} earn ${d.sharePct}% of the series' net revenue every month once it's out.</p><p>We'll keep you posted as the series is made. You can follow everything in your <a href="${env.appUrl}/u/me?tab=deals">profile</a>.</p><p>The Flimza team</p>`);
   revalidatePath("/u/me");
   return { ok: true };
 });
@@ -305,7 +305,7 @@ export const reviewTale = guard(async (id: string, decision: "approve" | "change
     await sendEmail(
       u.email,
       title,
-      `<p>Hi ${escapeHtml(u.name)},</p>${decision === "approve" ? `<p><b>${escapeHtml(t.title)}</b> is now public. Share it so people can read and vote: <a href="${env.appUrl}/stories/${t.slug}">${env.appUrl}/stories/${t.slug}</a></p>` : `<p>About <b>${escapeHtml(t.title)}</b>:</p><p>${escapeHtml(msg)}</p>${decision === "changes" ? `<p>You can edit it and send it again from <a href="${env.appUrl}/stories/new?id=${t.id}">here</a>.</p>` : ""}`}<p>The Flimzo team</p>`,
+      `<p>Hi ${escapeHtml(u.name)},</p>${decision === "approve" ? `<p><b>${escapeHtml(t.title)}</b> is now public. Share it so people can read and vote: <a href="${env.appUrl}/stories/${t.slug}">${env.appUrl}/stories/${t.slug}</a></p>` : `<p>About <b>${escapeHtml(t.title)}</b>:</p><p>${escapeHtml(msg)}</p>${decision === "changes" ? `<p>You can edit it and send it again from <a href="${env.appUrl}/stories/new?id=${t.id}">here</a>.</p>` : ""}`}<p>The Flimza team</p>`,
     );
   revalidatePath("/stories");
   revalidatePath("/admin/stories");
@@ -357,12 +357,12 @@ export const offerTaleDeal = guard(async (taleId: string, terms: { optionCents: 
   await db.insert(s.taleDeal).values({ id, taleId, userId: t.userId, optionCents, sharePct, optionMonths, reversionMonths, note: text(terms.note, 1000), contractVersion: CONTRACT_VERSION, offeredBy: me.id, respondBy: new Date(Date.now() + settings.respondDays * 86400000) });
   await db.update(s.tale).set({ status: "picked" }).where(eq(s.tale.id, taleId));
   const [u] = await db.select({ email: s.user.email, name: s.user.name }).from(s.user).where(eq(s.user.id, t.userId));
-  await notify([t.userId], { kind: "tale_deal", title: "Flimzo wants to make your story a series", body: t.title, href: "/u/me?tab=deals" });
+  await notify([t.userId], { kind: "tale_deal", title: "Flimza wants to make your story a series", body: t.title, href: "/u/me?tab=deals" });
   if (u)
     await sendEmail(
       u.email,
-      "Flimzo wants to turn your story into a series",
-      `<p>Hi ${escapeHtml(u.name)},</p><p>Our team loved <b>${escapeHtml(t.title)}</b> and we'd like to make it into a Flimzo series.</p><p>The offer: ${money(optionCents)} when you sign, then ${sharePct}% of the series' net revenue every month for as long as it earns. You'll be credited on the series.</p><p>Read the full agreement and sign it in your <a href="${env.appUrl}/u/me?tab=deals">profile</a>. The offer is open for ${settings.respondDays} days.</p><p>The Flimzo team</p>`,
+      "Flimza wants to turn your story into a series",
+      `<p>Hi ${escapeHtml(u.name)},</p><p>Our team loved <b>${escapeHtml(t.title)}</b> and we'd like to make it into a Flimza series.</p><p>The offer: ${money(optionCents)} when you sign, then ${sharePct}% of the series' net revenue every month for as long as it earns. You'll be credited on the series.</p><p>Read the full agreement and sign it in your <a href="${env.appUrl}/u/me?tab=deals">profile</a>. The offer is open for ${settings.respondDays} days.</p><p>The Flimza team</p>`,
     );
   // everyone who voted for it gets the good news too
   const voters = (await db.select({ id: s.taleUpvote.userId }).from(s.taleUpvote).where(eq(s.taleUpvote.taleId, taleId))).map((x) => x.id);

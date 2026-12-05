@@ -8,7 +8,7 @@ export default async function AccountLayout({ children }: { children: React.Reac
       <div className="pb-6 pt-6 sm:pt-10">
         <p className="eyebrow">Account</p>
         <h1 className="mt-3 text-[clamp(2.2rem,4.5vw,3.5rem)] font-semibold leading-none tracking-[-0.05em]">
-          Your <span className="text-white/40">Flimzo.</span>
+          Your <span className="text-white/40">Flimza.</span>
         </h1>
       </div>
       <div className="grid gap-6 lg:grid-cols-[200px_1fr] lg:gap-10">

@@ -6,7 +6,7 @@ import { ContactForm } from "@/components/support/contact-form";
 import { COMPANY } from "@/lib/env";
 import { getViewer } from "@/lib/session";
 
-export const metadata = { title: "Support", description: "Get help with Flimzo. Chat with Flimzo Help, talk to our team, or send us a message." };
+export const metadata = { title: "Support", description: "Get help with Flimza. Chat with Flimza Help, talk to our team, or send us a message." };
 
 export default async function Support() {
   const v = await getViewer();
@@ -19,7 +19,7 @@ export default async function Support() {
         </div>
         <div className="space-y-4">
           {[
-            { href: "/faq", icon: BookOpen, t: "Browse the FAQ", d: "Coins, Flimzo Pass, your account and playback." },
+            { href: "/faq", icon: BookOpen, t: "Browse the FAQ", d: "Coins, Flimza Pass, your account and playback." },
             { href: "/status", icon: Activity, t: "Platform status", d: "Check if streaming, payments or login have issues." },
           ].map(({ href, icon: Icon, t, d }) => (
             <Link key={href} href={href} className="card card-hover flex items-start gap-4 p-5">

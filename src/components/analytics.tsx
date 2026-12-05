@@ -36,7 +36,7 @@ function anonId() {
   return id;
 }
 
-/** Track an event to PostHog (if configured) and to Flimzo's own analytics. */
+/** Track an event to PostHog (if configured) and to Flimza's own analytics. */
 export function track(name: string, props: Record<string, unknown> = {}) {
   if (optedOut()) return;
   if (KEY && started) posthog.capture(name, props);
@@ -61,8 +61,8 @@ function PageViews() {
         track("$pageview", { search: location.search.slice(1) });
       } else if (KEY && started) posthog.opt_out_capturing();
     };
-    window.addEventListener("flimzo:consent", on);
-    return () => window.removeEventListener("flimzo:consent", on);
+    window.addEventListener("flimza:consent", on);
+    return () => window.removeEventListener("flimza:consent", on);
   }, []);
   useEffect(() => {
     track("$pageview", { search: search.toString() });

@@ -23,7 +23,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
         </Suspense>
       </div>
       <p className="mt-8 text-[14px] text-white/45">
-        New to Flimzo? <Link href={`/signup${sp.next ? `?next=${encodeURIComponent(safePath(sp.next))}` : ""}`} className="font-medium text-white underline-offset-4 hover:underline">Create an account</Link>
+        New to Flimza? <Link href={`/signup${sp.next ? `?next=${encodeURIComponent(safePath(sp.next))}` : ""}`} className="font-medium text-white underline-offset-4 hover:underline">Create an account</Link>
       </p>
     </div>
   );

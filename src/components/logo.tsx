@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-/** The Flimzo wordmark: plain lowercase type, nothing else. */
+/** The Flimza wordmark: plain lowercase type, nothing else. */
 export function Wordmark({ className }: { className?: string }) {
-  return <span className={cn("select-none text-[1.75rem] font-bold leading-none tracking-[-0.06em] text-white", className)}>flimzo</span>;
+  return <span className={cn("select-none text-[1.75rem] font-bold leading-none tracking-[-0.06em] text-white", className)}>flimza</span>;
 }
 
 export function Logo({ href = "/", className }: { href?: string; className?: string }) {
   return (
-    <Link href={href} className={cn("inline-flex items-center", className)} aria-label="Flimzo home">
+    <Link href={href} className={cn("inline-flex items-center", className)} aria-label="Flimza home">
       <Wordmark />
     </Link>
   );

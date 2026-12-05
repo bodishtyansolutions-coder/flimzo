@@ -43,7 +43,7 @@ export function ProfileForm({ handle, bio }: { handle: string; bio: string }) {
       <div>
         <label htmlFor="p-handle" className="text-sm font-medium text-white/70">Username</label>
         <div className="mt-2 flex items-center rounded-[10px] border border-white/10 bg-white/[0.03] pl-3.5 focus-within:border-accent">
-          <span className="text-white/40">flimzo.com/u/</span>
+          <span className="text-white/40">flimza.com/u/</span>
           <input id="p-handle" value={f.handle} onChange={(e) => setF({ ...f, handle: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") })} maxLength={20} className="h-11 flex-1 bg-transparent pr-3 outline-none" />
         </div>
       </div>
@@ -115,7 +115,7 @@ export function DealCard({ d, legalHint }: { d: DealView; legalHint: string }) {
   const daysLeft = daysUntil(d.respondBy);
   return (
     <div className={cn("card overflow-hidden", open && "border-accent/40")}>
-      {open && <div className="bg-accent px-6 py-2.5 text-sm font-semibold">Flimzo wants to make your story into a series · {daysLeft} day{daysLeft === 1 ? "" : "s"} to reply</div>}
+      {open && <div className="bg-accent px-6 py-2.5 text-sm font-semibold">Flimza wants to make your story into a series · {daysLeft} day{daysLeft === 1 ? "" : "s"} to reply</div>}
       <div className="p-6">
         <Link href={`/stories/${d.tale.slug}`} className="text-lg font-semibold hover:underline">{d.tale.title}</Link>
         <dl className="mt-5 grid gap-3 sm:grid-cols-3">
@@ -124,7 +124,7 @@ export function DealCard({ d, legalHint }: { d: DealView; legalHint: string }) {
           <div className="rounded-xl bg-white/[0.04] p-4"><dt className="text-xs text-white/45">Rights come back</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{d.reversionMonths} mo</dd><dd className="text-xs text-white/45">if no series is out by then</dd></div>
         </dl>
         {d.note && <p className="mt-4 whitespace-pre-line rounded-xl border border-white/8 p-4 text-sm leading-relaxed text-white/70">{d.note}</p>}
-        <p className="mt-4 text-xs leading-relaxed text-white/45">Flimzo gets the exclusive right to make a series from this story for {d.optionMonths} months. You&apos;re credited as &quot;Based on a true story by&quot; your name or pen name. {legalHint}</p>
+        <p className="mt-4 text-xs leading-relaxed text-white/45">Flimza gets the exclusive right to make a series from this story for {d.optionMonths} months. You&apos;re credited as &quot;Based on a true story by&quot; your name or pen name. {legalHint}</p>
         {open ? (
           <div className="mt-6 space-y-3 border-t border-white/8 pt-5">
             <label className="flex items-start gap-3 text-sm">
@@ -142,7 +142,7 @@ export function DealCard({ d, legalHint }: { d: DealView; legalHint: string }) {
           </div>
         ) : (
           <p className="mt-5 border-t border-white/8 pt-4 text-sm text-white/55">
-            {d.status === "signed" ? `Signed by ${d.signedName} on ${new Date(d.signedAt!).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.` : d.status === "declined" ? "You declined this offer." : d.status === "withdrawn" ? "Flimzo withdrew this offer." : "This offer expired."}
+            {d.status === "signed" ? `Signed by ${d.signedName} on ${new Date(d.signedAt!).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.` : d.status === "declined" ? "You declined this offer." : d.status === "withdrawn" ? "Flimza withdrew this offer." : "This offer expired."}
           </p>
         )}
       </div>

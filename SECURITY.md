@@ -1,4 +1,4 @@
-# Flimzo security
+# Flimza security
 
 What protects the platform, and what to switch on when it goes live.
 

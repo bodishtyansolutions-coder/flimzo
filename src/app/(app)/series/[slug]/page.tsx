@@ -63,7 +63,7 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
               {preview && <span className="tag">Preview · {series.status}</span>}
               {soon && <span className="tag">Coming soon{series.releaseAt ? ` · ${series.releaseAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}</span>}
               {upcoming.length > 0 && !soon && <span className="tag">New episodes weekly</span>}
-              <span className="tag">Flimzo original</span>
+              <span className="tag">Flimza original</span>
             </div>
             <TitleArt as="h1" title={series.title} logo={series.logo} imgClassName="max-h-[clamp(5rem,12vw,10rem)]" className="mt-4 text-balance text-[clamp(2.5rem,6vw,5.5rem)] font-semibold uppercase leading-[0.88] tracking-[-0.04em]" />
             <p className="mt-3 text-lg text-white/78">{series.tagline}</p>
@@ -102,7 +102,7 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
             </div>
             {!soon && (
               <p className="mt-5 text-xs text-white/45">
-                Episodes 1 to {series.freeEpisodes} are free. {pass ? "Your Flimzo Pass unlocks everything." : `Then ${series.coinPrice} coins per episode, or unlimited with Flimzo Pass.`}
+                Episodes 1 to {series.freeEpisodes} are free. {pass ? "Your Flimza Pass unlocks everything." : `Then ${series.coinPrice} coins per episode, or unlimited with Flimza Pass.`}
               </p>
             )}
           </div>

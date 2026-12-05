@@ -6,7 +6,7 @@ export const env = {
   deepseekModel: process.env.DEEPSEEK_MODEL ?? "deepseek-chat",
   deepseekBaseUrl: process.env.DEEPSEEK_BASE_URL ?? "https://api.deepseek.com",
   resendKey: process.env.RESEND_API_KEY,
-  emailFrom: process.env.EMAIL_FROM ?? "Flimzo <hello@flimzo.com>",
+  emailFrom: process.env.EMAIL_FROM ?? "Flimza <hello@flimza.com>",
   posthogKey: process.env.NEXT_PUBLIC_POSTHOG_KEY,
   posthogHost: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com",
   posthogPersonalKey: process.env.POSTHOG_PERSONAL_API_KEY,
@@ -20,11 +20,11 @@ export const env = {
 };
 
 export const COMPANY = {
-  brand: "Flimzo",
+  brand: "Flimza",
   legalName: "CarrieX Labs LLC",
   address: ["1012 Marquez Place, Ste. 106-B", "Santa Fe, NM 87505", "United States"],
-  domain: "flimzo.com",
-  supportEmail: "support@flimzo.com",
-  privacyEmail: "privacy@flimzo.com",
-  legalEmail: "legal@flimzo.com",
+  domain: "flimza.com",
+  supportEmail: "support@flimza.com",
+  privacyEmail: "privacy@flimza.com",
+  legalEmail: "legal@flimza.com",
 };

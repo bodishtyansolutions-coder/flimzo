@@ -9,15 +9,15 @@ import { ViaCapture } from "@/components/partners/via";
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://www.flimzo.com"),
-  title: { default: "Flimzo · Binge-worthy vertical series", template: "%s · Flimzo" },
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://www.flimza.com"),
+  title: { default: "Flimza · Binge-worthy vertical series", template: "%s · Flimza" },
   description:
-    "Flimzo is the home of vertical series. Gripping stories in 90-second episodes, made for your phone. Start watching free.",
+    "Flimza is the home of vertical series. Gripping stories in 90-second episodes, made for your phone. Start watching free.",
   openGraph: {
-    title: "Flimzo · Binge-worthy vertical series",
+    title: "Flimza · Binge-worthy vertical series",
     description: "Gripping stories in 90-second episodes, made for your phone.",
-    url: "https://www.flimzo.com",
-    siteName: "Flimzo",
+    url: "https://www.flimza.com",
+    siteName: "Flimza",
     type: "website",
   },
   twitter: { card: "summary_large_image" },

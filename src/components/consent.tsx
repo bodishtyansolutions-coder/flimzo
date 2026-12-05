@@ -45,8 +45,8 @@ export function CookieConsent() {
       setCustom(true);
       setOpen(true);
     };
-    window.addEventListener("flimzo:cookies", reopen);
-    return () => window.removeEventListener("flimzo:cookies", reopen);
+    window.addEventListener("flimza:cookies", reopen);
+    return () => window.removeEventListener("flimza:cookies", reopen);
   }, []);
 
   const save = (a: boolean, m: boolean) => {
@@ -68,7 +68,7 @@ export function CookieConsent() {
           className="fixed inset-x-3 bottom-[76px] z-[80] max-w-[420px] rounded-[18px] border border-white/10 bg-[#0e0e11]/[0.98] p-4 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:p-5 md:bottom-5 md:left-5 md:right-auto"
         >
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-white/45">Privacy</p>
-          <p className="mt-2 text-[14px] font-medium leading-snug sm:text-[15px]">We use cookies to keep Flimzo running and, with your OK, to understand how it&apos;s used.</p>
+          <p className="mt-2 text-[14px] font-medium leading-snug sm:text-[15px]">We use cookies to keep Flimza running and, with your OK, to understand how it&apos;s used.</p>
           <p className="mt-1.5 text-[12px] leading-relaxed text-white/56 sm:text-[13px]">
             Necessary cookies keep you signed in and secure. Analytics are off unless you allow them. Read the <Link href="/cookies" className="text-white underline underline-offset-2">Cookie Policy</Link>.
           </p>
@@ -80,7 +80,7 @@ export function CookieConsent() {
                 <div className="mt-4 divide-y divide-white/6 rounded-[12px] bg-white/4">
                   {[
                     { k: "n", t: "Strictly necessary", d: "Sign-in, security, checkout and your help chat. Always on.", on: true, dis: true },
-                    { k: "a", t: "Analytics", d: "PostHog and our own anonymous stats, so we can fix problems and improve Flimzo.", on: analytics, set: setAnalytics, dis: signal },
+                    { k: "a", t: "Analytics", d: "PostHog and our own anonymous stats, so we can fix problems and improve Flimza.", on: analytics, set: setAnalytics, dis: signal },
                     { k: "m", t: "Marketing", d: "Measuring our ads on other sites. We don't use any yet; this stays off until we do.", on: marketing, set: setMarketing, dis: signal },
                   ].map((r) => (
                     <div key={r.k} className="flex items-start gap-3 p-3.5">

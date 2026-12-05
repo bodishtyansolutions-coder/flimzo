@@ -29,7 +29,7 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[2rem] font-semibold tracking-[-0.03em]">Analytics</h1>
-          <p className="text-sm text-white/56">From Flimzo&apos;s own event log. PostHog has the full detail.</p>
+          <p className="text-sm text-white/56">From Flimza&apos;s own event log. PostHog has the full detail.</p>
         </div>
         <div className="flex items-center gap-2">
           {[7, 30, 90].map((r) => (

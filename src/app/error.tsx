@@ -19,7 +19,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
         {error.digest && <p className="mt-3 font-mono text-xs text-white/30">Ref {error.digest}</p>}
         <div className="mt-8 flex flex-wrap justify-center gap-2">
           <button onClick={reset} className="btn btn-brand h-11 px-6">Try again</button>
-          <Link href="/" className="btn btn-glass h-11 px-6">Back to Flimzo</Link>
+          <Link href="/" className="btn btn-glass h-11 px-6">Back to Flimza</Link>
           <Link href="/status" className="btn btn-glass h-11 px-6">Platform status</Link>
         </div>
       </div>

@@ -43,11 +43,11 @@ export const CONTRACT_VERSION = "2026-12-05";
 
 /** The points of the Story Submission Agreement, shown next to the tick box. Full text: /stories/terms */
 export const AGREEMENT_POINTS = [
-  ["You keep ownership", "Your story stays yours. Flimzo may show it on Flimzo and in its promotion while it is posted. Deleting it ends that."],
-  ["Flimzo may consider it for a series", "If we want to make it into a series, we contact you. You give us 30 days to agree a deal before signing with anyone else."],
-  ["Only a signed deal is a deal", "Flimzo makes many shows and some may be similar. Similar ideas, themes or tropes alone give no claim. Payment comes only with a signed Story Adaptation Agreement."],
+  ["You keep ownership", "Your story stays yours. Flimza may show it on Flimza and in its promotion while it is posted. Deleting it ends that."],
+  ["Flimza may consider it for a series", "If we want to make it into a series, we contact you. You give us 30 days to agree a deal before signing with anyone else."],
+  ["Only a signed deal is a deal", "Flimza makes many shows and some may be similar. Similar ideas, themes or tropes alone give no claim. Payment comes only with a signed Story Adaptation Agreement."],
   ["It's yours to tell", "It is your own story or you have permission. You changed the names and details of other people and posted nothing private about anyone who can be identified."],
-  ["You are 18 or older", "And Flimzo may email or call you about your story."],
+  ["You are 18 or older", "And Flimza may email or call you about your story."],
 ] as const;
 
 export const PROMPTS = [

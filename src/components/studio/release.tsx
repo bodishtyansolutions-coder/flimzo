@@ -9,7 +9,7 @@ const OPTIONS: { v: SeriesStatus; t: string; d: string }[] = [
   { v: "draft", t: "Draft", d: "Only the team can see it. Use the preview link to check it." },
   { v: "coming_soon", t: "Coming soon", d: "Shows in the Coming Soon row with its date and a Remind me button. Goes live by itself at that date once an episode is ready." },
   { v: "scheduled", t: "Scheduled", d: "Hidden until the date, then goes live by itself and notifies people." },
-  { v: "published", t: "Live", d: "Watchable now, everywhere on Flimzo." },
+  { v: "published", t: "Live", d: "Watchable now, everywhere on Flimza." },
   { v: "archived", t: "Archived", d: "Taken down for viewers but kept with its stats. You can bring it back anytime." },
 ];
 

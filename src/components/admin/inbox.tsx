@@ -8,7 +8,7 @@ type Msg = { id: number; sender: string; authorName: string | null; body: string
 
 const FILTERS = [
   ["active", "Needs a person"],
-  ["bot", "With Flimzo Help"],
+  ["bot", "With Flimza Help"],
   ["resolved", "Solved"],
 ] as const;
 
@@ -97,7 +97,7 @@ export function Inbox({ me }: { me: string }) {
             <div className="flex items-center gap-3 border-b border-white/6 px-5 py-3">
               <div className="min-w-0">
                 <p className="truncate font-medium">{conv.name ?? conv.userName ?? "Guest"} <span className="text-sm font-normal text-white/45">{conv.email ?? conv.userEmail ?? "no email"}</span></p>
-                <p className="truncate text-xs text-white/45">{conv.subject} · {conv.status === "waiting" ? "Waiting for a person" : conv.status === "open" ? "In progress" : conv.status === "bot" ? "Talking to Flimzo Help" : "Solved"}</p>
+                <p className="truncate text-xs text-white/45">{conv.subject} · {conv.status === "waiting" ? "Waiting for a person" : conv.status === "open" ? "In progress" : conv.status === "bot" ? "Talking to Flimza Help" : "Solved"}</p>
               </div>
               <div className="ml-auto flex gap-2">
                 {conv.status === "resolved" ? (
@@ -114,7 +114,7 @@ export function Inbox({ me }: { me: string }) {
                 ) : (
                   <div key={m.id} className={cn("flex", m.sender === "agent" ? "justify-end" : "justify-start")}>
                     <div className={cn("max-w-[75%] rounded-[16px] px-4 py-2.5 text-sm leading-relaxed", m.sender === "agent" ? "rounded-br-[6px] bg-accent text-white" : m.sender === "bot" ? "rounded-bl-[6px] bg-white/5 text-white/70" : "rounded-bl-[6px] bg-white/10")}>
-                      <p className="mb-0.5 text-[11px] font-semibold opacity-60">{m.sender === "agent" ? m.authorName : m.sender === "bot" ? "Flimzo Help" : "Customer"} · {new Date(m.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</p>
+                      <p className="mb-0.5 text-[11px] font-semibold opacity-60">{m.sender === "agent" ? m.authorName : m.sender === "bot" ? "Flimza Help" : "Customer"} · {new Date(m.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</p>
                       <p className="whitespace-pre-wrap">{m.body}</p>
                     </div>
                   </div>
@@ -140,7 +140,7 @@ export function Inbox({ me }: { me: string }) {
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
                 rows={2}
-                placeholder={`Reply as ${me} from the Flimzo team`}
+                placeholder={`Reply as ${me} from the Flimza team`}
                 className="input min-h-0 flex-1 resize-none py-2.5"
               />
               <button disabled={!text.trim()} className="btn btn-brand btn-icon h-auto w-12 shrink-0" aria-label="Send reply"><Send size={17} /></button>

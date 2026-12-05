@@ -6,7 +6,7 @@ import { Wordmark } from "../logo";
 import { openCookieSettings } from "@/lib/consent";
 
 const COLS = [
-  { title: "Watch", links: [["Catalog", "/discover"], ["For You", "/for-you"], ["Flimzo Pass", "/pricing"], ["Rewards", "/rewards"]] },
+  { title: "Watch", links: [["Catalog", "/discover"], ["For You", "/for-you"], ["Flimza Pass", "/pricing"], ["Rewards", "/rewards"]] },
   { title: "Stories", links: [["Read stories", "/stories"], ["Share your story", "/stories/new"], ["Becoming series", "/stories?tab=picked"], ["Story Submission Agreement", "/stories/terms"]] },
   { title: "Company", links: [["About", "/about"], ["Partner program", "/partners"], ["Careers", "/careers"], ["Press", "/press"], ["Contact", "/contact"]] },
   { title: "Help", links: [["Help center", "/help"], ["FAQ", "/faq"], ["Platform status", "/status"], ["Accessibility", "/accessibility"]] },
@@ -14,7 +14,7 @@ const COLS = [
 ];
 
 export function openHelp() {
-  window.dispatchEvent(new Event("flimzo:help"));
+  window.dispatchEvent(new Event("flimza:help"));
 }
 
 export function Footer({ company }: { company: { legalName: string; address: string[]; supportEmail: string } }) {
@@ -50,7 +50,7 @@ export function Footer({ company }: { company: { legalName: string; address: str
         <div className="flex flex-col gap-5 py-8 sm:flex-row sm:items-end">
           <Wordmark className="text-[2rem]" />
           <div className="space-y-1 text-xs leading-relaxed text-white/45">
-            <p>© 2026 {company.legalName}. Flimzo is a trademark of {company.legalName}.</p>
+            <p>© 2026 {company.legalName}. Flimza is a trademark of {company.legalName}.</p>
             <p>{company.address.join(", ")}</p>
             <p>
               <a href={`mailto:${company.supportEmail}`} className="hover:text-white">{company.supportEmail}</a>

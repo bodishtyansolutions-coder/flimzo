@@ -260,8 +260,8 @@ export async function seed(db: DB) {
       tagline: c.tagline,
       synopsis: c.synopsis,
       genres: c.genres,
-      poster: `https://picsum.photos/seed/flimzo-${c.slug}/720/1280`,
-      backdrop: `https://picsum.photos/seed/flimzo-${c.slug}-wide/1920/1080`,
+      poster: `https://picsum.photos/seed/flimza-${c.slug}/720/1280`,
+      backdrop: `https://picsum.photos/seed/flimza-${c.slug}-wide/1920/1080`,
       accent: c.accent,
       trailerUrl: SAMPLE_VIDEOS[i % SAMPLE_VIDEOS.length],
       featured: !!c.featured,
@@ -295,10 +295,10 @@ async function seedStatus(db: DB) {
   await db
     .insert(s.statusComponent)
     .values([
-      { id: "web", name: "Website and app", description: "flimzo.com and the web player", sortOrder: 1 },
+      { id: "web", name: "Website and app", description: "flimza.com and the web player", sortOrder: 1 },
       { id: "streaming", name: "Video streaming", description: "Playback and video delivery", sortOrder: 2 },
       { id: "auth", name: "Sign in and accounts", description: "Login, sign up, password reset", sortOrder: 3 },
-      { id: "payments", name: "Payments", description: "Coins, Flimzo Pass, checkout", sortOrder: 4 },
+      { id: "payments", name: "Payments", description: "Coins, Flimza Pass, checkout", sortOrder: 4 },
       { id: "support", name: "Help center", description: "Support chat and email", sortOrder: 5 },
     ])
     .onConflictDoNothing();

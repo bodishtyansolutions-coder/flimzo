@@ -13,7 +13,7 @@ export function PrivacyForms() {
   const [pending, start] = useTransition();
   return (
     <>
-      <Section title="Your data" desc="Download a copy of everything Flimzo holds about you: profile, watch history, purchases, coins, comments and settings.">
+      <Section title="Your data" desc="Download a copy of everything Flimza holds about you: profile, watch history, purchases, coins, comments and settings.">
         {/* a file download from an API route, so a plain link */}
         {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/api/account/export" className="btn btn-glass btn-sm gap-2"><Download size={16} /> Download my data</a>

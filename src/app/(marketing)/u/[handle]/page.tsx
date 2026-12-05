@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ handle: s
   const h = (await params).handle;
   if (h === "me") return { title: "Your profile", robots: { index: false } };
   const p = await profileByHandle(h);
-  return p ? { title: `${p.name} (@${p.p.handle})`, description: p.p.bio || `Stories shared by ${p.name} on Flimzo.` } : { title: "Profile not found" };
+  return p ? { title: `${p.name} (@${p.p.handle})`, description: p.p.bio || `Stories shared by ${p.name} on Flimza.` } : { title: "Profile not found" };
 }
 
 export default async function ProfilePage({ params, searchParams }: { params: Promise<{ handle: string }>; searchParams: Promise<{ tab?: string }> }) {
@@ -143,7 +143,7 @@ async function Deals({ userId }: { userId: string }) {
     return (
       <div className="card p-10 text-center">
         <p className="font-semibold">No offers yet</p>
-        <p className="mx-auto mt-2 max-w-md text-sm text-white/50">When Flimzo wants to make one of your stories into a series, the offer shows up here and we email you. The more votes and reads a story gets, the more likely we notice it.</p>
+        <p className="mx-auto mt-2 max-w-md text-sm text-white/50">When Flimza wants to make one of your stories into a series, the offer shows up here and we email you. The more votes and reads a story gets, the more likely we notice it.</p>
       </div>
     );
   const deals: DealView[] = rows.map(({ d, title, slug }) => ({ id: d.id, status: d.status, optionCents: d.optionCents, sharePct: d.sharePct, optionMonths: d.optionMonths, reversionMonths: d.reversionMonths, note: d.note, respondBy: d.respondBy.toISOString(), signedName: d.signedName, signedAt: d.signedAt?.toISOString() ?? null, tale: { title, slug } }));

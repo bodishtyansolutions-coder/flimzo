@@ -11,7 +11,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     <div className="min-h-dvh bg-ink-2 lg:grid lg:grid-cols-[232px_1fr]">
       <aside className="sticky top-0 z-30 flex flex-col border-b border-white/6 bg-black lg:h-dvh lg:border-b-0 lg:border-r">
         <div className="flex h-[66px] items-center gap-2 px-5">
-          <Link href="/" aria-label="Back to Flimzo"><Wordmark className="text-[1.5rem]" /></Link>
+          <Link href="/" aria-label="Back to Flimza"><Wordmark className="text-[1.5rem]" /></Link>
           <span className="rounded-md bg-white/8 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white/60">Admin</span>
         </div>
         <AdminNav admin={v.role === "admin"} />

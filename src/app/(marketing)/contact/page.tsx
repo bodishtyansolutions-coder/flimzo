@@ -14,7 +14,7 @@ export default async function Contact() {
     ["Privacy requests", COMPANY.privacyEmail, "Access, correction or deletion of your data."],
     ["Legal and copyright", COMPANY.legalEmail, "Notices, DMCA, law enforcement."],
     ["Press", `press@${d}`, "Interviews, screeners, assets."],
-    ["Partnerships and creators", `partners@${d}`, "Bring your series to Flimzo."],
+    ["Partnerships and creators", `partners@${d}`, "Bring your series to Flimza."],
   ];
   return (
     <div className="px-page mx-auto max-w-[1200px]">

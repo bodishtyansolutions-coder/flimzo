@@ -20,7 +20,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
     <section className="card p-8 print:border-0 print:bg-white print:text-black sm:p-10">
       <div className="flex flex-wrap items-start justify-between gap-6">
         <div>
-          <p className="text-[1.75rem] font-bold tracking-[-0.06em]">flimzo</p>
+          <p className="text-[1.75rem] font-bold tracking-[-0.06em]">flimza</p>
           <p className="mt-2 text-sm text-white/50 print:text-black/60">{COMPANY.legalName}<br />{COMPANY.address.join(", ")}</p>
         </div>
         <div className="text-right">
@@ -35,7 +35,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
       </div>
       <div className="mt-8 border-y border-white/10 py-4 print:border-black/20">
         <div className="flex justify-between text-sm">
-          <span>{pr?.kind === "pass" ? "Flimzo Pass" : "Flimzo coins"} · {pr?.name ?? p.productId}</span>
+          <span>{pr?.kind === "pass" ? "Flimza Pass" : "Flimza coins"} · {pr?.name ?? p.productId}</span>
           <span className="tabular-nums">{money(p.amountCents, p.currency)}</span>
         </div>
       </div>

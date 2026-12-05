@@ -32,7 +32,7 @@ export function ensureDevAccount() {
     else await ctx.internalAdapter.linkAccount({ userId: u.id, providerId: "credential", accountId: u.id, password: hash });
   })().catch((e) => {
     done = null;
-    console.error("[flimzo] dev account setup failed", e);
+    console.error("[flimza] dev account setup failed", e);
   });
   return done;
 }

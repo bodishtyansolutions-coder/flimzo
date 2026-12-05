@@ -7,7 +7,7 @@ import { COMPANY } from "@/lib/env";
 // reads live settings from the database, so it is rendered on each visit, not at build time
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "About", description: "Flimzo makes vertical series for the screen in your hand." };
+export const metadata = { title: "About", description: "Flimza makes vertical series for the screen in your hand." };
 
 const VALUES = [
   ["Story first", "Every episode earns the next one. Hooks, cliffhangers, no filler."],
@@ -22,7 +22,7 @@ export default async function About() {
   const [{ n: eps }] = await db.select({ n: count() }).from(s.episode);
   return (
     <div className="px-page mx-auto max-w-[1200px]">
-      <PageHero eyebrow="About Flimzo" title={<>Cinema, re-cut for <span className="text-white/40">the screen in your hand.</span></>} sub="Flimzo is a streaming service for vertical series: big stories told in episodes of about 90 seconds, made to be watched on a phone." />
+      <PageHero eyebrow="About Flimza" title={<>Cinema, re-cut for <span className="text-white/40">the screen in your hand.</span></>} sub="Flimza is a streaming service for vertical series: big stories told in episodes of about 90 seconds, made to be watched on a phone." />
       <section className="grid gap-3 sm:grid-cols-3">
         {[[String(series), "series"], [String(eps), "episodes"], ["90s", "average episode"]].map(([n, l]) => (
           <div key={l} className="card p-7">

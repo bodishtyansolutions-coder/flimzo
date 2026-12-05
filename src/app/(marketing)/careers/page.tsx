@@ -7,7 +7,7 @@ const TEAMS = [
   ["Engineering", "Web and mobile apps, video delivery, payments and the data behind recommendations."],
   ["Content", "Finding, developing and producing vertical series that people can't stop watching."],
   ["Growth", "Getting the right series in front of the right people, and keeping them around."],
-  ["Community and support", "Looking after viewers, moderating comments, and being the voice of Flimzo."],
+  ["Community and support", "Looking after viewers, moderating comments, and being the voice of Flimza."],
 ];
 
 export default function Careers() {
@@ -25,8 +25,8 @@ export default function Careers() {
       <section className="card mt-8 p-8 text-center sm:p-12">
         <p className="eyebrow">Open roles</p>
         <h2 className="mt-3 text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">No open roles right now.</h2>
-        <p className="mx-auto mt-3 max-w-md text-sm text-white/56">We still read every note. Tell us what you&apos;d build at Flimzo and send a link to your work.</p>
-        <a href={`mailto:careers@${COMPANY.domain}?subject=Working%20at%20Flimzo`} className="btn btn-brand mt-6">careers@{COMPANY.domain}</a>
+        <p className="mx-auto mt-3 max-w-md text-sm text-white/56">We still read every note. Tell us what you&apos;d build at Flimza and send a link to your work.</p>
+        <a href={`mailto:careers@${COMPANY.domain}?subject=Working%20at%20Flimza`} className="btn btn-brand mt-6">careers@{COMPANY.domain}</a>
       </section>
     </div>
   );

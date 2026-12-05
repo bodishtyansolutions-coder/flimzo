@@ -14,7 +14,7 @@ export default async function AdminOverview() {
     <div className="space-y-6">
       <header>
         <h1 className="text-[2rem] font-semibold tracking-[-0.03em]">Overview</h1>
-        <p className="text-sm text-white/56">The last 30 days on Flimzo.</p>
+        <p className="text-sm text-white/56">The last 30 days on Flimza.</p>
       </header>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Users" value={o.users.toLocaleString()} sub={`+${o.users7} this week`} />

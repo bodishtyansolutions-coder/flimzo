@@ -47,7 +47,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
           <div className="flex items-center gap-4">
             <span className="grid size-11 place-items-center rounded-full bg-accent/15 text-accent"><Crown size={20} /></span>
             <div>
-              <p className="text-[17px] font-semibold">{w.passActive ? `Flimzo Pass · ${getProduct(w.passPlan ?? "")?.name ?? ""}` : "Free plan"}</p>
+              <p className="text-[17px] font-semibold">{w.passActive ? `Flimza Pass · ${getProduct(w.passPlan ?? "")?.name ?? ""}` : "Free plan"}</p>
               <p className="text-sm text-white/50">
                 {w.passActive
                   ? `${w.autoRenew ? "Renews" : "Ends"} ${w.passUntil!.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`
@@ -56,7 +56,7 @@ export default async function Account({ searchParams }: { searchParams: Promise<
             </div>
           </div>
           <Link href={w.passActive ? "/account/billing" : "/pricing"} className={w.passActive ? "btn btn-glass btn-sm" : "btn btn-brand btn-sm"}>
-            {w.passActive ? "Manage plan" : "Get Flimzo Pass"}
+            {w.passActive ? "Manage plan" : "Get Flimza Pass"}
           </Link>
         </div>
       </section>

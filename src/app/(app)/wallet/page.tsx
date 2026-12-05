@@ -20,7 +20,7 @@ export default async function WalletPage({ searchParams }: { searchParams: Promi
   const packs = PRODUCTS.filter((p) => p.kind === "coins");
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHero eyebrow="Wallet" title={<>Coins &amp; <span className="text-white/40">Flimzo Pass.</span></>} sub="Your balance, top-ups and every coin in and out." className="pt-6 sm:pt-10" />
+      <PageHero eyebrow="Wallet" title={<>Coins &amp; <span className="text-white/40">Flimza Pass.</span></>} sub="Your balance, top-ups and every coin in and out." className="pt-6 sm:pt-10" />
       {sp.paid && <p className="mb-4 rounded-[12px] bg-good/10 px-4 py-3 text-sm text-good">Payment complete. Your coins are in your wallet.</p>}
       {sp.need && <p className="mb-4 rounded-[12px] bg-warn/10 px-4 py-3 text-sm text-warn">You need {sp.need} more coins to unlock that episode.</p>}
 
@@ -40,15 +40,15 @@ export default async function WalletPage({ searchParams }: { searchParams: Promi
           <Crown className="text-accent" />
           {w.passActive ? (
             <>
-              <p className="mt-4 text-lg font-semibold">Flimzo Pass is active</p>
+              <p className="mt-4 text-lg font-semibold">Flimza Pass is active</p>
               <p className="mt-1 text-sm text-mute">Every episode is unlocked until {w.passUntil!.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.</p>
               <Link href="/account" className="btn btn-glass btn-sm mt-auto self-start">Manage</Link>
             </>
           ) : (
             <>
               <p className="mt-4 text-lg font-semibold">Skip the coins</p>
-              <p className="mt-1 text-sm text-mute">Flimzo Pass unlocks every episode of every series.</p>
-              <Link href={`/pricing${sp.back ? `?back=${encodeURIComponent(sp.back)}` : ""}`} className="btn btn-brand btn-sm mt-auto self-start">See Flimzo Pass</Link>
+              <p className="mt-1 text-sm text-mute">Flimza Pass unlocks every episode of every series.</p>
+              <Link href={`/pricing${sp.back ? `?back=${encodeURIComponent(sp.back)}` : ""}`} className="btn btn-brand btn-sm mt-auto self-start">See Flimza Pass</Link>
             </>
           )}
         </div>

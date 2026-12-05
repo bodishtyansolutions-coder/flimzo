@@ -12,7 +12,7 @@ import { env } from "@/lib/env";
 
 export const metadata = { title: "Billing" };
 const fmt = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-const KIND: Record<string, string> = { purchase: "Bought", unlock: "Unlocked episode", checkin: "Daily check-in", mission: "Mission", admin: "From the Flimzo team", welcome: "Welcome bonus", referral: "Referral" };
+const KIND: Record<string, string> = { purchase: "Bought", unlock: "Unlocked episode", checkin: "Daily check-in", mission: "Mission", admin: "From the Flimza team", welcome: "Welcome bonus", referral: "Referral" };
 
 export default async function Billing() {
   const v = await requireViewer("/account/billing");
@@ -28,7 +28,7 @@ export default async function Billing() {
           <div className="flex items-center gap-4">
             <span className="grid size-11 place-items-center rounded-full bg-accent/15 text-accent"><Crown size={20} /></span>
             <div>
-              <p className="text-[17px] font-semibold">{w.passActive ? `Flimzo Pass · ${plan?.name ?? ""}` : "Free plan"}</p>
+              <p className="text-[17px] font-semibold">{w.passActive ? `Flimza Pass · ${plan?.name ?? ""}` : "Free plan"}</p>
               <p className="text-sm text-white/50">
                 {w.passActive
                   ? w.autoRenew
@@ -67,7 +67,7 @@ export default async function Billing() {
               return (
                 <div key={p.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0">
-                    <p className="truncate font-medium">{pr?.kind === "pass" ? "Flimzo Pass" : "Coins"} · {pr?.name ?? p.productId}</p>
+                    <p className="truncate font-medium">{pr?.kind === "pass" ? "Flimza Pass" : "Coins"} · {pr?.name ?? p.productId}</p>
                     <p className="text-xs text-white/50">{fmt(p.createdAt)} · <span className={cn(p.status === "refunded" && "text-bad")}>{p.status}</span></p>
                   </div>
                   <div className="flex items-center gap-4">

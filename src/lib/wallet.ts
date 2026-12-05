@@ -134,7 +134,7 @@ export async function fulfill(userId: string, productId: string, provider: strin
   await (await import("./affiliate")).recordCommission({ id: purchaseId, userId, productId, amountCents: amountCents ?? p.priceCents });
 }
 
-/** Partner offer: first month of Flimzo Pass free. The card is on file and the plan renews after the trial. */
+/** Partner offer: first month of Flimza Pass free. The card is on file and the plan renews after the trial. */
 export async function startReferralTrial(userId: string, provider: string, providerRef: string, days: number) {
   const db = await getDb();
   const existing = await db.select().from(s.purchase).where(eq(s.purchase.providerRef, providerRef));

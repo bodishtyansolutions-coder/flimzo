@@ -23,7 +23,7 @@ export function writeConsent(c: { analytics: boolean; marketing: boolean }) {
       localStorage.removeItem("flz_anon");
     } catch {}
   }
-  window.dispatchEvent(new CustomEvent("flimzo:consent", { detail: value }));
+  window.dispatchEvent(new CustomEvent("flimza:consent", { detail: value }));
 }
 
 /** Browser privacy signals (Global Privacy Control, Do Not Track). */
@@ -38,5 +38,5 @@ export function analyticsAllowed() {
 }
 
 export function openCookieSettings() {
-  window.dispatchEvent(new Event("flimzo:cookies"));
+  window.dispatchEvent(new Event("flimza:cookies"));
 }

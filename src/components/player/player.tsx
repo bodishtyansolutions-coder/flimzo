@@ -621,7 +621,7 @@ function UnlockSheet({ p, ep }: { p: Props; ep: FeedEpisode }) {
               <span className="text-xs font-normal opacity-60">· you have {p.coins}</span>
             </button>
             <Link href={`/pricing?back=${here}`} className="btn btn-brand h-12 w-full">
-              <Crown size={18} /> Flimzo Pass · first week {money(intro)}
+              <Crown size={18} /> Flimza Pass · first week {money(intro)}
             </Link>
             {err && <p className="text-center text-sm text-bad">{err}</p>}
           </div>

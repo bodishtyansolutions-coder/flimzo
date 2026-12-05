@@ -78,7 +78,7 @@ export function SupportChat({ className, compact }: { className?: string; compac
     await pull(cid);
   }
 
-  const suggestions = ["How do coins work?", "Cancel Flimzo Pass", "A video won't play", "I need a refund"];
+  const suggestions = ["How do coins work?", "Cancel Flimza Pass", "A video won't play", "I need a refund"];
 
   return (
     <div className={cn("flex flex-col overflow-hidden", className)}>
@@ -88,7 +88,7 @@ export function SupportChat({ className, compact }: { className?: string; compac
           <span className="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-ink bg-good" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">{status === "open" ? "Flimzo Support" : "Flimzo Help"}</p>
+          <p className="text-sm font-semibold">{status === "open" ? "Flimza Support" : "Flimza Help"}</p>
           <p className="text-xs text-mute">{status === "waiting" ? "Waiting for the team" : status === "open" ? "You're chatting with our team" : "Instant answers, any time"}</p>
         </div>
         {status === "bot" && (
@@ -110,7 +110,7 @@ export function SupportChat({ className, compact }: { className?: string; compac
             ) : (
               <motion.div key={m.id} initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} className={cn("flex", m.sender === "user" ? "justify-end" : "justify-start")}>
                 <div className={cn("max-w-[82%] rounded-3xl px-4 py-2.5 text-sm leading-relaxed", m.sender === "user" ? "rounded-br-lg bg-white text-black" : "rounded-bl-lg bg-white/8")}>
-                  {m.sender === "agent" && <p className="mb-0.5 text-[11px] font-semibold text-flame">{m.authorName} · Flimzo team</p>}
+                  {m.sender === "agent" && <p className="mb-0.5 text-[11px] font-semibold text-flame">{m.authorName} · Flimza team</p>}
                   <p className="whitespace-pre-wrap">{m.body}</p>
                 </div>
               </motion.div>

@@ -6,13 +6,13 @@ export const metadata = { title: "Privacy Policy" };
 export default function Privacy() {
   return (
     <Legal title="Privacy Policy">
-      <p>This Privacy Policy explains how {COMPANY.legalName} (&quot;Flimzo&quot;, &quot;we&quot;) collects, uses and shares information when you use Flimzo at {COMPANY.domain} and in our apps.</p>
+      <p>This Privacy Policy explains how {COMPANY.legalName} (&quot;Flimza&quot;, &quot;we&quot;) collects, uses and shares information when you use Flimza at {COMPANY.domain} and in our apps.</p>
       <h2>Information we collect</h2>
       <ul>
         <li><b>Account information:</b> your name, email address and password (stored as a secure hash), or the profile details shared by Google or Apple if you sign in with them.</li>
         <li><b>Purchases:</b> what you bought, the amount and the date. Card details are collected and stored by Stripe, Apple or Google, not by us.</li>
         <li><b>Viewing and activity:</b> episodes you watch and how far, series you save, rate or comment on, rewards you claim and invites you send.</li>
-        <li><b>Support:</b> messages you send through Flimzo Help, live chat or our contact form.</li>
+        <li><b>Support:</b> messages you send through Flimza Help, live chat or our contact form.</li>
         <li><b>Device and usage data:</b> IP address, browser and device type, pages visited, approximate location derived from IP, and cookies or similar technologies (see our Cookie Policy).</li>
       </ul>
       <h2>How we use information</h2>
@@ -20,7 +20,7 @@ export default function Privacy() {
         <li>To provide the Service: stream episodes, remember your progress, run your wallet and subscription.</li>
         <li>To personalize recommendations and match scores.</li>
         <li>To process payments and prevent fraud and abuse.</li>
-        <li>To answer support requests. Messages to Flimzo Help may be processed by a third-party language-processing provider to generate instant replies.</li>
+        <li>To answer support requests. Messages to Flimza Help may be processed by a third-party language-processing provider to generate instant replies.</li>
         <li>To measure and improve the Service with analytics.</li>
         <li>To send service emails such as receipts and password resets, and, if you agree, news about new series.</li>
       </ul>

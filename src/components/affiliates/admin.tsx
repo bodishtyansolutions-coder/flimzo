@@ -65,7 +65,7 @@ export function ReviewPanel({ id, handle, status, rate, defaultRate }: { id: str
     <Panel title={status === "pending" ? "Review application" : "Decision"} desc={status === "pending" ? "Approving puts their page live right away and emails them." : `Current status: ${status}.`}>
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Link" hint="flimzo.com/…"><input className={inputCls} value={h} onChange={(e) => setH(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""))} aria-label="Partner link" /></Field>
+          <Field label="Link" hint="flimza.com/…"><input className={inputCls} value={h} onChange={(e) => setH(e.target.value.toLowerCase().replace(/[^a-z0-9]/g, ""))} aria-label="Partner link" /></Field>
           <Field label="Commission" hint={`blank = default ${defaultRate}%`}><input type="number" className={inputCls} value={r} onChange={(e) => setR(e.target.value)} placeholder={String(defaultRate)} min={1} max={90} aria-label="Commission rate" /></Field>
         </div>
         <Field label="Note to the applicant" hint="optional, included in the email"><textarea className={cn(inputCls, "min-h-[80px]")} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Review note" /></Field>
@@ -99,7 +99,7 @@ export function EditPartner({ id, v }: { id: string; v: { handle: string; displa
         className="space-y-4"
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Link" hint="flimzo.com/…"><input className={inputCls} value={f.handle} onChange={set("handle")} /></Field>
+          <Field label="Link" hint="flimza.com/…"><input className={inputCls} value={f.handle} onChange={set("handle")} /></Field>
           <Field label="Name on page"><input className={inputCls} value={f.displayName} onChange={set("displayName")} /></Field>
           <Field label="Commission %" hint="blank = default"><input type="number" className={inputCls} value={f.rate} onChange={set("rate")} /></Field>
           <Field label="Photo link"><input className={inputCls} value={f.avatarUrl} onChange={set("avatarUrl")} /></Field>

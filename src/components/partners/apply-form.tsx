@@ -95,7 +95,7 @@ export function ApplyForm({ name, email, suggested }: { name: string; email: str
         <label className="block">
           <Label hint="Letters and numbers, short is best">Your link</Label>
           <div className={cn(input, "flex items-center gap-0 p-0 pl-4")}>
-            <span className="text-white/45">flimzo.com/</span>
+            <span className="text-white/45">flimza.com/</span>
             <input
               aria-label="Link name"
               className="w-full bg-transparent py-3 pr-4 outline-none"
@@ -132,7 +132,7 @@ export function ApplyForm({ name, email, suggested }: { name: string; email: str
           </label>
         </div>
         <label className="block">
-          <Label hint="A few sentences">How will you share Flimzo?</Label>
+          <Label hint="A few sentences">How will you share Flimza?</Label>
           <textarea className={cn(input, "min-h-[120px] resize-y")} value={f.pitch} onChange={set("pitch")} required maxLength={1500} placeholder="Weekly TikToks reacting to the best series, a link in bio, a pinned post for my Discord…" />
         </label>
       </section>

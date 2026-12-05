@@ -8,7 +8,7 @@ import { money } from "@/lib/utils";
 
 export const metadata = {
   title: "Partner Program: earn 50% for life",
-  description: "Share Flimzo with your audience. They get their first month free, you earn 50% of everything they pay, for as long as they stay.",
+  description: "Share Flimza with your audience. They get their first month free, you earn 50% of everything they pay, for as long as they stay.",
 };
 
 export default async function Partners() {
@@ -20,7 +20,7 @@ export default async function Partners() {
 
   const steps = [
     ["Apply in two minutes", "Tell us who you are and where your audience lives. We review every application by hand, usually within 2 business days."],
-    ["Get your own page", `Pick a short link like flimzo.com/maya. It opens a page made for your audience, with your name on it and their free month ready to claim.`],
+    ["Get your own page", `Pick a short link like flimza.com/maya. It opens a page made for your audience, with your name on it and their free month ready to claim.`],
     ["Earn every month", `Your fans watch free for ${settings.trialDays} days. From their first paid month, ${rate}% of everything they pay is yours, for life.`],
   ];
   const perks = [
@@ -30,20 +30,20 @@ export default async function Partners() {
     [money(settings.minPayoutCents).replace(".00", ""), "minimum monthly payout"],
   ];
   const faq = [
-    ["What exactly do I earn?", `${rate}% of every payment your referred viewers make: Flimzo Pass renewals and coin packs, for as long as they keep their account. Their free first month earns nothing because nobody pays for it; from the first paid month onwards you get your share.`],
+    ["What exactly do I earn?", `${rate}% of every payment your referred viewers make: Flimza Pass renewals and coin packs, for as long as they keep their account. Their free first month earns nothing because nobody pays for it; from the first paid month onwards you get your share.`],
     ["How long do people have to sign up?", `We remember your link for ${settings.cookieDays} days. If someone visits your page today and creates an account within ${settings.cookieDays} days, they're yours. Once they sign up, they're tied to you for life.`],
-    ["What does my audience get?", `Their first ${settings.trialDays} days of Flimzo Pass free: every episode of every series. A card is needed to start the trial and the plan renews at ${money(month.priceCents)} a month unless they cancel before it ends.`],
+    ["What does my audience get?", `Their first ${settings.trialDays} days of Flimza Pass free: every episode of every series. A card is needed to start the trial and the plan renews at ${money(month.priceCents)} a month unless they cancel before it ends.`],
     ["When and how do I get paid?", `Commissions unlock ${settings.holdDays} days after each payment (our refund window). Once you have ${money(settings.minPayoutCents)} unlocked, we pay you at the start of the next month by PayPal or Wise.`],
-    ["Can I use other links than my page?", "Yes. Add ?via=yourname to any Flimzo link, for example a specific series, and it counts for you."],
-    ["What isn't allowed?", "Paid ads on Flimzo brand names, coupon and cashback sites, misleading claims and signing yourself up. The full rules are in the partner terms."],
+    ["Can I use other links than my page?", "Yes. Add ?via=yourname to any Flimza link, for example a specific series, and it counts for you."],
+    ["What isn't allowed?", "Paid ads on Flimza brand names, coupon and cashback sites, misleading claims and signing yourself up. The full rules are in the partner terms."],
   ];
 
   return (
     <div className="px-page mx-auto max-w-[1200px]">
       <PageHero
-        eyebrow="Flimzo Partner Program"
+        eyebrow="Flimza Partner Program"
         title={<>Earn {rate}% of every payment. <span className="text-white/40">For life.</span></>}
-        sub={`Share Flimzo with your audience. They get their first month of Flimzo Pass free, you earn ${rate}% of everything they pay for as long as they stay.`}
+        sub={`Share Flimza with your audience. They get their first month of Flimza Pass free, you earn ${rate}% of everything they pay for as long as they stay.`}
       >
         <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link href={cta.href} className="btn btn-brand h-12 px-7">{cta.label}</Link>
@@ -79,10 +79,10 @@ export default async function Partners() {
           <p className="eyebrow">Your own page</p>
           <h2 className="mt-3 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">A page with your name on it.</h2>
           <p className="mt-4 max-w-md leading-relaxed text-white/56">
-            Every partner gets a short, easy to remember link. When your audience opens it, Flimzo greets them by your name, shows your note and hands them their free month. It loads instantly, even on a slow phone.
+            Every partner gets a short, easy to remember link. When your audience opens it, Flimza greets them by your name, shows your note and hands them their free month. It loads instantly, even on a slow phone.
           </p>
           <ul className="mt-6 space-y-2 text-sm text-white/70">
-            <li>flimzo.com/<b className="text-white">yourname</b></li>
+            <li>flimza.com/<b className="text-white">yourname</b></li>
             <li>Your photo and a personal note you can change anytime</li>
             <li>Works in bios, stories, videos and QR codes</li>
           </ul>
@@ -90,7 +90,7 @@ export default async function Partners() {
         <div className="overflow-hidden rounded-[20px] border border-white/10 bg-[#070709] shadow-[0_40px_120px_-40px_rgba(0,87,255,0.6)]">
           <div className="flex items-center gap-2 border-b border-white/[0.06] px-4 py-3">
             <span className="size-2.5 rounded-full bg-white/15" /><span className="size-2.5 rounded-full bg-white/15" /><span className="size-2.5 rounded-full bg-white/15" />
-            <span className="ml-3 rounded-full bg-white/[0.06] px-3 py-1 text-xs text-white/60">flimzo.com/maya</span>
+            <span className="ml-3 rounded-full bg-white/[0.06] px-3 py-1 text-xs text-white/60">flimza.com/maya</span>
           </div>
           <div className="relative p-8 sm:p-10">
             <div aria-hidden className="absolute -right-20 -top-20 size-72 rounded-full bg-[radial-gradient(closest-side,rgba(0,87,255,0.35),transparent)]" />

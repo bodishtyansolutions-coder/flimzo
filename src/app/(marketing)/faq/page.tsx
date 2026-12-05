@@ -3,7 +3,7 @@ import Link from "next/link";
 import { FaqList } from "@/components/faq-list";
 import { FAQ, FAQ_TOPICS } from "@/lib/faq";
 
-export const metadata = { title: "FAQ", description: "Answers to common questions about Flimzo, coins, Flimzo Pass and your account." };
+export const metadata = { title: "FAQ", description: "Answers to common questions about Flimza, coins, Flimza Pass and your account." };
 
 export default async function FaqPage({ searchParams }: { searchParams: Promise<{ topic?: string }> }) {
   const { topic } = await searchParams;

@@ -70,7 +70,7 @@ export async function applyAffiliate(input: Application): Promise<R> {
     }
     if (!Object.keys(socials).length) return { ok: false, error: "Add at least one social profile or website." };
     const pitch = clean(input.pitch, 1500);
-    if (pitch.length < 20) return { ok: false, error: "Tell us a little more about how you'll share Flimzo." };
+    if (pitch.length < 20) return { ok: false, error: "Tell us a little more about how you'll share Flimza." };
     const payoutEmail = clean(input.payoutEmail, 120);
     if (!emailOk(payoutEmail)) return { ok: false, error: "Add the email where you want to be paid." };
     const existing = await getAffiliateForUser(v.id);
@@ -101,8 +101,8 @@ export async function applyAffiliate(input: Application): Promise<R> {
     if (existing) await db.update(s.affiliate).set(row).where(eq(s.affiliate.id, existing.id));
     else await db.insert(s.affiliate).values({ id: uid("aff"), userId: v.id, ...row });
     const staff = await db.select({ id: s.user.id }).from(s.user).where(eq(s.user.role, "admin"));
-    await notify(staff.map((x) => x.id), { kind: "affiliate", title: `New partner application: ${displayName}`, body: `flimzo.com/${handle}`, href: "/admin/affiliates/applications" });
-    await sendEmail(v.email, "We got your Flimzo partner application", `<p>Hi ${escapeHtml(displayName)},</p><p>Thanks for applying to the Flimzo Partner Program. We review every application by hand and usually reply within 2 business days.</p><p>Your requested link: <b>flimzo.com/${handle}</b></p><p>The Flimzo team</p>`);
+    await notify(staff.map((x) => x.id), { kind: "affiliate", title: `New partner application: ${displayName}`, body: `flimza.com/${handle}`, href: "/admin/affiliates/applications" });
+    await sendEmail(v.email, "We got your Flimza partner application", `<p>Hi ${escapeHtml(displayName)},</p><p>Thanks for applying to the Flimza Partner Program. We review every application by hand and usually reply within 2 business days.</p><p>Your requested link: <b>flimza.com/${handle}</b></p><p>The Flimza team</p>`);
     revalidatePath("/partners/dashboard");
     return { ok: true };
   } catch (e) {
@@ -169,13 +169,13 @@ export const reviewAffiliate = wrap(async (id: string, decision: "approve" | "re
     if (!h.ok) return { ok: false, error: h.error };
     const rate = opts.rate == null ? null : Math.max(1, Math.min(90, Math.round(opts.rate)));
     await db.update(s.affiliate).set({ status: "approved", handle, rate, reviewNote: note, reviewedBy: me.name, reviewedAt: new Date(), approvedAt: a.approvedAt ?? new Date(), updatedAt: new Date() }).where(eq(s.affiliate.id, id));
-    await notify([a.userId], { kind: "affiliate", title: "You're in! Welcome to the Flimzo Partner Program", body: `Your page is live at flimzo.com/${handle}`, href: "/partners/dashboard" });
-    await sendEmail(a.email, "You're approved: welcome to Flimzo Partners", `<p>Hi ${escapeHtml(a.displayName)},</p><p>Great news, you're approved. Your personal page is live:</p><p><a href="${partnerUrl(handle)}"><b>flimzo.com/${handle}</b></a></p><p>Everyone who joins through it gets their first month of Flimzo Pass free, and you earn ${rate ?? (await getAffiliateSettings()).rate}% of everything they pay, for as long as they stay.</p><p>Track clicks, signups and earnings in your <a href="${partnerUrl("partners/dashboard")}">partner dashboard</a>.</p><p>The Flimzo team</p>`);
+    await notify([a.userId], { kind: "affiliate", title: "You're in! Welcome to the Flimza Partner Program", body: `Your page is live at flimza.com/${handle}`, href: "/partners/dashboard" });
+    await sendEmail(a.email, "You're approved: welcome to Flimza Partners", `<p>Hi ${escapeHtml(a.displayName)},</p><p>Great news, you're approved. Your personal page is live:</p><p><a href="${partnerUrl(handle)}"><b>flimza.com/${handle}</b></a></p><p>Everyone who joins through it gets their first month of Flimza Pass free, and you earn ${rate ?? (await getAffiliateSettings()).rate}% of everything they pay, for as long as they stay.</p><p>Track clicks, signups and earnings in your <a href="${partnerUrl("partners/dashboard")}">partner dashboard</a>.</p><p>The Flimza team</p>`);
     revalidatePath(`/${handle}`);
   } else {
     await db.update(s.affiliate).set({ status: "rejected", reviewNote: note, reviewedBy: me.name, reviewedAt: new Date(), updatedAt: new Date() }).where(eq(s.affiliate.id, id));
     await notify([a.userId], { kind: "affiliate", title: "Update on your partner application", body: note || "We can't approve it right now.", href: "/partners/dashboard" });
-    await sendEmail(a.email, "Your Flimzo partner application", `<p>Hi ${escapeHtml(a.displayName)},</p><p>Thank you for applying. We can't approve your application right now.${note ? `</p><p>${escapeHtml(note)}` : ""}</p><p>You're welcome to apply again later.</p><p>The Flimzo team</p>`);
+    await sendEmail(a.email, "Your Flimza partner application", `<p>Hi ${escapeHtml(a.displayName)},</p><p>Thank you for applying. We can't approve your application right now.${note ? `</p><p>${escapeHtml(note)}` : ""}</p><p>You're welcome to apply again later.</p><p>The Flimza team</p>`);
     revalidatePath(`/${a.handle}`);
   }
   revalidatePath("/admin/affiliates");
@@ -233,7 +233,7 @@ export const recordPayout = wrap(async (affiliateId: string, reference: string):
   await db.update(s.affiliateCommission).set({ status: "paid", payoutId }).where(inArray(s.affiliateCommission.id, due.map((c) => c.id)));
   const pretty = `$${(amountCents / 100).toFixed(2)}`;
   await notify([a.userId], { kind: "affiliate", title: `You were paid ${pretty}`, body: `Sent to your ${a.payoutMethod === "wise" ? "Wise" : a.payoutMethod === "paypal" ? "PayPal" : "payout"} account`, href: "/partners/dashboard" });
-  await sendEmail(a.email, `Flimzo partner payout: ${pretty}`, `<p>Hi ${escapeHtml(a.displayName)},</p><p>We just sent <b>${pretty}</b> to ${escapeHtml(a.payoutEmail)}.${reference ? ` Reference: ${escapeHtml(clean(reference, 120))}.` : ""}</p><p>Thanks for sharing Flimzo.</p>`);
+  await sendEmail(a.email, `Flimza partner payout: ${pretty}`, `<p>Hi ${escapeHtml(a.displayName)},</p><p>We just sent <b>${pretty}</b> to ${escapeHtml(a.payoutEmail)}.${reference ? ` Reference: ${escapeHtml(clean(reference, 120))}.` : ""}</p><p>Thanks for sharing Flimza.</p>`);
   return { ok: true, amountCents };
 });
 

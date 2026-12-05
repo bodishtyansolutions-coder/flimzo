@@ -14,7 +14,7 @@ export default function NotFound() {
         <h1 className="mt-4 text-[clamp(5rem,18vw,12rem)] font-semibold leading-none tracking-[-0.07em]">Lost<span className="text-accent">.</span></h1>
         <p className="mt-4 max-w-sm text-white/56">This episode doesn&apos;t exist, or it was cut in the edit.</p>
         <div className="mt-8 flex gap-2">
-          <Link href="/" className="btn btn-brand px-6">Back to Flimzo</Link>
+          <Link href="/" className="btn btn-brand px-6">Back to Flimza</Link>
           <Link href="/discover" className="btn btn-glass px-6">Browse the catalog</Link>
         </div>
       </main>

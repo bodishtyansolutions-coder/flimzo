@@ -16,7 +16,7 @@ const ICON: Record<string, React.ReactNode> = {
 };
 
 const QUICK: [string, string, React.ReactNode][] = [
-  ["/account/billing", "Cancel or manage Flimzo Pass", <Receipt key="b" size={18} />],
+  ["/account/billing", "Cancel or manage Flimza Pass", <Receipt key="b" size={18} />],
   ["/forgot-password", "Reset your password", <Shield key="p" size={18} />],
   ["/account/privacy", "Download or delete your data", <Shield key="d" size={18} />],
   ["/status", "Check platform status", <Activity key="s" size={18} />],
@@ -56,7 +56,7 @@ export default function Help() {
       <section className="card relative mt-12 overflow-hidden p-8 text-center sm:p-12">
         <div className="pointer-events-none absolute inset-x-0 -top-40 mx-auto size-[480px] rounded-full bg-[radial-gradient(closest-side,rgba(0,87,255,0.25),transparent)]" />
         <p className="relative text-2xl font-semibold tracking-[-0.03em]">Still stuck?</p>
-        <p className="relative mt-2 text-sm text-white/56">Chat with Flimzo Help for instant answers, or ask for a person.</p>
+        <p className="relative mt-2 text-sm text-white/56">Chat with Flimza Help for instant answers, or ask for a person.</p>
         <div className="relative mt-6 flex flex-wrap justify-center gap-2">
           <Link href="/support" className="btn btn-brand">Chat with us</Link>
           <Link href="/contact" className="btn btn-glass">Email the team</Link>

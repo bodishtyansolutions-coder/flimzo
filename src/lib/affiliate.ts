@@ -16,12 +16,12 @@ export async function getAffiliateSettings(): Promise<AffiliateSettings> {
   return row ?? DEFAULT_SETTINGS;
 }
 
-/** Top-level names a partner page can never take, so flimzo.com/<handle> never hides a real page. */
+/** Top-level names a partner page can never take, so flimza.com/<handle> never hides a real page. */
 const RESERVED = new Set(
   `about accessibility account admin affiliate affiliates api app apps auth billing blog careers checkout contact cookies copyright
    discover download faq for-you guidelines help home invite join legal library login logout media new partner partners pass press
    pricing privacy refunds rewards robots search series settings signup sign-in sign-up sitemap status store studio support team terms
-   watch wallet www flimzo official staff moderator null undefined root reset-password forgot-password icon favicon samples _next`.split(/\s+/),
+   watch wallet www flimza flimzo official staff moderator null undefined root reset-password forgot-password icon favicon samples _next`.split(/\s+/),
 );
 
 export function normalizeHandle(raw: string) {
@@ -117,7 +117,7 @@ export async function referralFor(userId: string) {
   return r ?? null;
 }
 
-/** Viewers who came from a partner get their first month of Flimzo Pass free (card on file, then it renews). */
+/** Viewers who came from a partner get their first month of Flimza Pass free (card on file, then it renews). */
 export async function freeMonthOffer(userId: string) {
   const r = await referralFor(userId);
   if (!r || r.trialStartedAt) return null;
@@ -287,10 +287,10 @@ export function maskName(name: string) {
 }
 
 export function partnerUrl(handle: string) {
-  const base = (process.env.NEXT_PUBLIC_APP_URL ?? "https://www.flimzo.com").replace(/\/$/, "");
+  const base = (process.env.NEXT_PUBLIC_APP_URL ?? "https://www.flimza.com").replace(/\/$/, "");
   return `${base}/${handle}`;
 }
 
 export function shortPartnerUrl(handle: string) {
-  return `flimzo.com/${handle}`;
+  return `flimza.com/${handle}`;
 }

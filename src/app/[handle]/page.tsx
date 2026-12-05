@@ -8,7 +8,7 @@ import { FREE_EPISODES, getProduct } from "@/lib/products";
 import { money } from "@/lib/utils";
 
 /*
- * Partner page: flimzo.com/<handle>. Built to be tiny and fast: rendered once on the server, cached for 5 minutes,
+ * Partner page: flimza.com/<handle>. Built to be tiny and fast: rendered once on the server, cached for 5 minutes,
  * no client components of its own, and a ten-line script that records the visit.
  */
 export const revalidate = 300;
@@ -27,8 +27,8 @@ async function load(handle: string) {
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
   const a = await load((await params).handle);
   if (!a) return {};
-  const title = `${a.displayName} invited you to Flimzo`;
-  const description = `Your first month of Flimzo Pass is free. Binge-worthy vertical series, made for your phone.`;
+  const title = `${a.displayName} invited you to Flimza`;
+  const description = `Your first month of Flimza Pass is free. Binge-worthy vertical series, made for your phone.`;
   return { title: { absolute: title }, description, openGraph: { title, description, url: `/${a.handle}` }, alternates: { canonical: `/${a.handle}` } };
 }
 
@@ -47,7 +47,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ handle
     <div className="relative min-h-dvh overflow-hidden bg-black">
       <div aria-hidden className="pointer-events-none absolute -top-40 right-[-10%] h-[620px] w-[620px] rounded-full bg-[radial-gradient(closest-side,rgba(0,87,255,0.32),transparent)]" />
       <header className="px-page relative z-10 flex h-[72px] items-center justify-between">
-        <Link href="/" aria-label="Flimzo home"><Wordmark /></Link>
+        <Link href="/" aria-label="Flimza home"><Wordmark /></Link>
         <div className="flex items-center gap-2">
           <Link href={`/login?next=${next}`} className="btn btn-sm hidden text-white/70 hover:text-white sm:inline-flex">Sign in</Link>
           <Link href={`/signup?next=${next}`} className="btn btn-brand btn-sm">Start free month</Link>
@@ -72,7 +72,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ handle
             <span className="text-white/45">community.</span>
           </h1>
           <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/64">
-            {a.headline || `${first} picked Flimzo for you: gripping vertical series in 90-second episodes, made for your phone.`}
+            {a.headline || `${first} picked Flimza for you: gripping vertical series in 90-second episodes, made for your phone.`}
           </p>
 
           <ul className="mt-8 grid max-w-lg gap-3 text-[15px] text-white/80 sm:grid-cols-2">
@@ -115,7 +115,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ handle
       </main>
 
       <footer className="px-page relative z-10 mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] py-6 text-xs text-white/40">
-        <span>{first} is a Flimzo partner and may earn a commission when you subscribe.</span>
+        <span>{first} is a Flimza partner and may earn a commission when you subscribe.</span>
         <span className="flex gap-4"><Link href="/terms" className="hover:text-white">Terms</Link><Link href="/privacy" className="hover:text-white">Privacy</Link><Link href="/partners" className="hover:text-white">Become a partner</Link></span>
       </footer>
       <script dangerouslySetInnerHTML={{ __html: beacon }} />

@@ -5,14 +5,14 @@ import { AnimatePresence, motion } from "motion/react";
 import { X } from "@/components/icons";
 import { SupportChat } from "./chat";
 
-/** Help chat panel. Opened from "Need help?" buttons anywhere via the flimzo:help event. */
+/** Help chat panel. Opened from "Need help?" buttons anywhere via the flimza:help event. */
 export function HelpWidget() {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   useEffect(() => {
     const on = () => setOpen(true);
-    window.addEventListener("flimzo:help", on);
-    return () => window.removeEventListener("flimzo:help", on);
+    window.addEventListener("flimza:help", on);
+    return () => window.removeEventListener("flimza:help", on);
   }, []);
   useEffect(() => {
     setOpen(false);

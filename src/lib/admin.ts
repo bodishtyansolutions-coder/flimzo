@@ -17,7 +17,7 @@ export async function grantCoins(f: FormData) {
   const userId = str(f, "userId");
   const amount = Math.round(Number(f.get("amount")));
   if (!userId || !Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 100000) return;
-  await credit(userId, amount, "bonus", "admin", str(f, "note") || "Adjusted by the Flimzo team");
+  await credit(userId, amount, "bonus", "admin", str(f, "note") || "Adjusted by the Flimza team");
   revalidatePath("/admin/users");
 }
 
@@ -58,8 +58,8 @@ export async function saveSeries(f: FormData) {
     tagline: str(f, "tagline"),
     synopsis: str(f, "synopsis"),
     genres: str(f, "genres").split(",").map((g) => g.trim()).filter(Boolean),
-    poster: str(f, "poster") || `https://picsum.photos/seed/flimzo-${slug}/600/900`,
-    backdrop: str(f, "backdrop") || `https://picsum.photos/seed/flimzo-${slug}-b/1600/900`,
+    poster: str(f, "poster") || `https://picsum.photos/seed/flimza-${slug}/600/900`,
+    backdrop: str(f, "backdrop") || `https://picsum.photos/seed/flimza-${slug}-b/1600/900`,
     accent: str(f, "accent") || "#0057ff",
     trailerUrl: str(f, "trailerUrl") || null,
     freeEpisodes: Math.max(0, Number(f.get("freeEpisodes") ?? 6) || 0),

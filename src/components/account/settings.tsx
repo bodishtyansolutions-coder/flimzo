@@ -80,7 +80,7 @@ export function SettingsForms(init: P) {
       <Section title="Notifications" desc="You always get in-app alerts for new episodes from your list and replies to your comments.">
         <div className="-my-3 divide-y divide-white/[0.06]">
           <Toggle label="Email me about new episodes" desc="From series in My List and ones you set reminders for." on={p.emailNewEpisodes} onChange={toggle("emailNewEpisodes", "mail")} />
-          <Toggle label="Offers and news from Flimzo" desc="Occasional deals on coins and the Pass. Never more than one a week." on={p.emailOffers} onChange={toggle("emailOffers", "mail")} />
+          <Toggle label="Offers and news from Flimza" desc="Occasional deals on coins and the Pass. Never more than one a week." on={p.emailOffers} onChange={toggle("emailOffers", "mail")} />
         </div>
         <div className="mt-3 h-4 text-right"><Saved show={saved === "mail"} /></div>
       </Section>

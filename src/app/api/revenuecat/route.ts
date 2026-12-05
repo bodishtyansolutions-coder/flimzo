@@ -6,7 +6,7 @@ const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(
 /**
  * RevenueCat webhook for the mobile app (later).
  * Configure in RevenueCat → Integrations → Webhooks, with the Authorization header = REVENUECAT_WEBHOOK_AUTH.
- * app_user_id must be the Flimzo user id. Product identifiers should match lib/products.ts ids.
+ * app_user_id must be the Flimza user id. Product identifiers should match lib/products.ts ids.
  */
 export async function POST(req: Request) {
   const auth = process.env.REVENUECAT_WEBHOOK_AUTH;

@@ -34,7 +34,7 @@ export default async function PartnerDashboard({ searchParams }: { searchParams:
   if (!a)
     return (
       <div className="px-page mx-auto max-w-3xl pb-24">
-        <PageHero eyebrow="Partner Program" title="You're not a partner yet." sub={`Earn ${settings.rate}% of every payment from the people you bring to Flimzo, for life.`}>
+        <PageHero eyebrow="Partner Program" title="You're not a partner yet." sub={`Earn ${settings.rate}% of every payment from the people you bring to Flimza, for life.`}>
           <div className="mt-8 flex gap-3"><Link href="/partners/apply" className="btn btn-brand h-12 px-7">Apply now</Link><Link href="/partners" className="btn btn-glass h-12">Learn more</Link></div>
         </PageHero>
       </div>
@@ -91,7 +91,7 @@ export default async function PartnerDashboard({ searchParams }: { searchParams:
       <section className="card bg-[linear-gradient(120deg,rgba(0,87,255,0.16),#070709_60%)] p-6 sm:p-8">
         <p className="eyebrow">Your link</p>
         <div className="mt-4"><CopyLink url={partnerUrl(a.handle)} short={shortPartnerUrl(a.handle)} /></div>
-        <p className="mt-4 text-sm text-white/50">Tip: add <code className="rounded bg-white/10 px-1.5 py-0.5 text-white/80">?via={a.handle}</code> to any Flimzo link, like a series you&apos;re talking about, and it counts for you too.</p>
+        <p className="mt-4 text-sm text-white/50">Tip: add <code className="rounded bg-white/10 px-1.5 py-0.5 text-white/80">?via={a.handle}</code> to any Flimza link, like a series you&apos;re talking about, and it counts for you too.</p>
       </section>
 
       <section className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -152,7 +152,7 @@ export default async function PartnerDashboard({ searchParams }: { searchParams:
             <ul className="divide-y divide-white/[0.06] text-sm">
               {coms.map((c) => (
                 <li key={c.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <span className="text-white/70">{c.productId.startsWith("pass") ? "Flimzo Pass" : "Coin pack"} · {money(c.saleCents)}</span>
+                  <span className="text-white/70">{c.productId.startsWith("pass") ? "Flimza Pass" : "Coin pack"} · {money(c.saleCents)}</span>
                   <span className="flex items-center gap-3">
                     <span className={cn("text-xs", STATUS[c.status]?.[1])}>{STATUS[c.status]?.[0] ?? c.status}</span>
                     <b className="tabular-nums">{money(c.amountCents)}</b>
@@ -181,7 +181,7 @@ export default async function PartnerDashboard({ searchParams }: { searchParams:
           )}
         </Card>
       </section>
-      <p className="mt-8 text-center text-xs text-white/40">Questions? Email <a href="mailto:partners@flimzo.com" className="underline">partners@flimzo.com</a> · <Link href="/partners/terms" className="underline">Partner terms</Link></p>
+      <p className="mt-8 text-center text-xs text-white/40">Questions? Email <a href="mailto:partners@flimza.com" className="underline">partners@flimza.com</a> · <Link href="/partners/terms" className="underline">Partner terms</Link></p>
     </div>
   );
 }

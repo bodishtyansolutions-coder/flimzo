@@ -112,7 +112,7 @@ export default async function StoryPage({ params }: { params: Promise<{ slug: st
           <Link href={`/series/${series.slug}`} className="card card-hover mt-6 flex items-center gap-4 overflow-hidden p-3 pr-5">
             <Poster src={series.poster} title={series.title} accent={series.accent} showTitle={false} className="aspect-[2/3] w-14 shrink-0 rounded-lg" sizes="56px" />
             <div className="min-w-0 flex-1">
-              <p className="eyebrow !text-[#8db2ff]">Now a Flimzo series</p>
+              <p className="eyebrow !text-[#8db2ff]">Now a Flimza series</p>
               <p className="mt-1 truncate font-semibold">{series.title}</p>
             </div>
             <span className="btn btn-brand btn-sm gap-2"><Film size={16} /> Watch</span>

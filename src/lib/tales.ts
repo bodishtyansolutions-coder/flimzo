@@ -11,7 +11,7 @@ export async function getTaleSettings() {
   return (await db.select().from(s.taleSettings).where(eq(s.taleSettings.id, "default")))[0];
 }
 
-const RESERVED = new Set(["me", "new", "admin", "edit", "settings", "flimzo", "support", "help", "stories", "terms"]);
+const RESERVED = new Set(["me", "new", "admin", "edit", "settings", "flimza", "flimzo", "support", "help", "stories", "terms"]);
 const clean = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "").slice(0, 20);
 
 export function handleIssue(h: string) {

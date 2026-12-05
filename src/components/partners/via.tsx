@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 
-/** Any page opened with ?via=handle credits that partner, e.g. flimzo.com/series/afterglow?via=george */
+/** Any page opened with ?via=handle credits that partner, e.g. flimza.com/series/afterglow?via=george */
 export function ViaCapture() {
   useEffect(() => {
     const via = new URLSearchParams(location.search).get("via");

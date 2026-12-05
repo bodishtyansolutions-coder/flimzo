@@ -22,9 +22,9 @@ function code() {
 }
 
 export const auth = betterAuth({
-  appName: "Flimzo",
+  appName: "Flimza",
   baseURL: env.appUrl,
-  secret: secret ?? "flimzo-local-dev-secret-change-me-0123456789",
+  secret: secret ?? "flimza-local-dev-secret-change-me-0123456789",
   // The site's own URL plus the addresses Vercel serves it from (production alias, branch and deploy URLs)
   trustedOrigins: [
     ...new Set(
@@ -127,7 +127,7 @@ export const auth = betterAuth({
             amount: WELCOME_BONUS,
             bucket: "bonus",
             kind: "welcome",
-            note: "Welcome to Flimzo",
+            note: "Welcome to Flimza",
           });
           await db.insert(schema.event).values({ userId: u.id, name: "signed_up", props: {} });
           // partner program: tie the viewer to the partner whose page or link they came from

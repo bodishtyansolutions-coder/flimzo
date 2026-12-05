@@ -47,7 +47,7 @@ export default async function TestCheckout({ searchParams }: { searchParams: Pro
         </p>
         <p className="mt-6 text-sm text-mute">{v.email}</p>
         <h1 className="mt-1 text-2xl font-semibold">
-          {p.kind === "coins" ? `${(p.coins + p.bonus).toLocaleString()} coins` : `Flimzo Pass · ${p.name}`}
+          {p.kind === "coins" ? `${(p.coins + p.bonus).toLocaleString()} coins` : `Flimza Pass · ${p.name}`}
         </h1>
         {trial ? (
           <>

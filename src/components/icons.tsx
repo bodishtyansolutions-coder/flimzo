@@ -1,5 +1,5 @@
 /**
- * Flimzo icon set: Phosphor Icons (github.com/phosphor-icons/react, MIT).
+ * Flimza icon set: Phosphor Icons (github.com/phosphor-icons/react, MIT).
  * Exported under the names the app already uses, with one consistent style:
  * regular weight by default, "fill" when a component asks for a filled icon,
  * "bold" or "light" when it asks for a heavier or thinner stroke.
@@ -121,12 +121,12 @@ export type IconProps = {
 };
 
 function wrap(C: PhIcon) {
-  function FlimzoIcon({ size = 20, strokeWidth, fill, weight, ...rest }: IconProps) {
+  function FlimzaIcon({ size = 20, strokeWidth, fill, weight, ...rest }: IconProps) {
     const w: IconWeight =
       weight ?? (fill && fill !== "none" ? "fill" : strokeWidth && strokeWidth >= 2.1 ? "bold" : strokeWidth && strokeWidth <= 1.5 ? "light" : "regular");
     return <C size={size} weight={w} aria-hidden={rest["aria-label"] ? undefined : true} {...rest} />;
   }
-  return FlimzoIcon;
+  return FlimzaIcon;
 }
 
 export const Activity = wrap(PulseIcon);

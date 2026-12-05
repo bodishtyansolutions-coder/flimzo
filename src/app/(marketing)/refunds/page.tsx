@@ -7,10 +7,10 @@ export const metadata = { title: "Refund Policy" };
 export default function Refunds() {
   return (
     <Legal title="Refund Policy">
-      <p>We want you to be happy with what you buy on Flimzo. This policy covers purchases made on {COMPANY.domain} through Stripe. Purchases made in our iOS or Android apps are refunded by Apple or Google under their policies.</p>
+      <p>We want you to be happy with what you buy on Flimza. This policy covers purchases made on {COMPANY.domain} through Stripe. Purchases made in our iOS or Android apps are refunded by Apple or Google under their policies.</p>
       <h2>Coins</h2>
       <p>You can request a refund for a coin pack within 14 days of purchase if none of the coins from that pack have been spent. Bonus coins included with a pack are removed when the pack is refunded.</p>
-      <h2>Flimzo Pass</h2>
+      <h2>Flimza Pass</h2>
       <p>You can cancel any time and keep access until the end of the period you paid for. If you were charged for a renewal you didn&apos;t intend, contact us within 48 hours of the charge and, if you have not watched locked episodes since, we will refund it.</p>
       <h2>Problems with playback</h2>
       <p>If you unlocked an episode that would not play because of a problem on our side, contact us and we will return the coins.</p>

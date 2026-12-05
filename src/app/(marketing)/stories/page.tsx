@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Share Your Story",
-  description: "Real stories from real people. Read, vote and comment, and share yours. The best ones become Flimzo series, and their storytellers get paid.",
+  description: "Real stories from real people. Read, vote and comment, and share yours. The best ones become Flimza series, and their storytellers get paid.",
 };
 
 const TABS = [
@@ -54,7 +54,7 @@ export default async function StoriesBoard({ searchParams }: { searchParams: Pro
         {[
           [Users, "The community decides", "Votes, saves, comments and full reads push a story up the board."],
           [Film, "We pick the best", "Our team reads the top stories every week and picks some to make into series."],
-          [Handshake, "You get paid", "A share of the series' revenue every month, for as long as it's on Flimzo."],
+          [Handshake, "You get paid", "A share of the series' revenue every month, for as long as it's on Flimza."],
         ].map(([Icon, t, d], i) => {
           const I = Icon as typeof Users;
           return (

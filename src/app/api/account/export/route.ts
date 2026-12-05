@@ -28,6 +28,6 @@ export async function GET() {
   };
   await db.insert(s.event).values({ userId: v.id, name: "data_exported", props: {} });
   return new Response(JSON.stringify(data, null, 2), {
-    headers: { "content-type": "application/json", "content-disposition": `attachment; filename="flimzo-data-${new Date().toISOString().slice(0, 10)}.json"` },
+    headers: { "content-type": "application/json", "content-disposition": `attachment; filename="flimza-data-${new Date().toISOString().slice(0, 10)}.json"` },
   });
 }

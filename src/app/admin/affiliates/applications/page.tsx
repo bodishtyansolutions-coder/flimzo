@@ -52,7 +52,7 @@ export default async function Applications({ searchParams }: { searchParams: Pro
                   <tr key={a.id} className="border-t border-white/[0.06] align-top">
                     <td className="px-5 py-3">
                       <Link href={`/admin/affiliates/${a.id}`} className="font-medium hover:underline">{a.displayName}</Link>
-                      <p className="text-xs text-white/45">flimzo.com/{a.handle} · {a.email}</p>
+                      <p className="text-xs text-white/45">flimza.com/{a.handle} · {a.email}</p>
                     </td>
                     <td className="py-3"><span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", cls)}>{label}</span></td>
                     <td className="py-3 text-white/70">{a.audience || "-"}<p className="text-xs text-white/40">{a.niche}</p></td>

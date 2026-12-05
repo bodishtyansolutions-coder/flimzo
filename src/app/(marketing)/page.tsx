@@ -107,7 +107,7 @@ export default async function Browse() {
           {top.map((x, k) => <Card key={x.id} it={{ ...toCard(x), tags: [`Top ${k + 1}`] }} />)}
         </Rail>
 
-        <Rail title="New on Flimzo" href="/discover?sort=new">
+        <Rail title="New on Flimza" href="/discover?sort=new">
           {newest.map((x) => <Card key={x.id} it={toCard(x)} tall />)}
         </Rail>
 
@@ -121,7 +121,7 @@ export default async function Browse() {
               <div className="pointer-events-none absolute -right-40 -top-48 size-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(0,87,255,0.28),transparent)]" />
               <div className="relative flex flex-col items-start justify-between gap-8 md:flex-row md:items-end">
                 <div>
-                  <p className="eyebrow">Flimzo Pass</p>
+                  <p className="eyebrow">Flimza Pass</p>
                   <h2 className="mt-3 max-w-xl text-balance text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">Every series. Every episode. One pass.</h2>
                   <p className="mt-3 text-white/56">No coins, no waiting. Cancel anytime.</p>
                 </div>
@@ -157,7 +157,7 @@ export default async function Browse() {
         episodeCount={all.reduce((a, x) => a + x.episodeCount, 0)}
       />
 
-      <Rail title="New on Flimzo" href="/discover?sort=new">
+      <Rail title="New on Flimza" href="/discover?sort=new">
         {newest.map((x) => <Card key={x.id} it={toCard(x)} tall />)}
       </Rail>
 
@@ -165,7 +165,7 @@ export default async function Browse() {
 
       {talesBand}
 
-      <Rail title="Popular on Flimzo" href="/discover">
+      <Rail title="Popular on Flimza" href="/discover">
         {forYou.map((x) => <Card key={x.id} it={toCard(x)} />)}
       </Rail>
 

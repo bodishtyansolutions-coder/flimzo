@@ -7,7 +7,7 @@ import type { Story } from "./types";
 import { StoryViewer } from "./viewer";
 
 const SEEN_KEY = "flz_stories_seen";
-// unwatched ring: Flimzo blue sweep with a soft glow
+// unwatched ring: Flimza blue sweep with a soft glow
 const RING = { background: "conic-gradient(from 210deg, #0057ff, #6b9bff, #7dd3fc, #2a6dff, #0057ff)", boxShadow: "0 0 24px -6px rgba(0, 87, 255, 0.55)" };
 
 export function ago(iso: string) {
@@ -65,7 +65,7 @@ export function Stories({ stories }: { stories: Story[] }) {
       data-testid="stories"
     >
       <div className="px-page flex items-baseline justify-between gap-4">
-        <h2 className="text-[1.2rem] font-semibold tracking-[-0.02em] sm:text-[1.375rem]">Today on Flimzo</h2>
+        <h2 className="text-[1.2rem] font-semibold tracking-[-0.02em] sm:text-[1.375rem]">Today on Flimza</h2>
         {left && <p className="text-xs text-white/40" suppressHydrationWarning>New stories in {left}</p>}
       </div>
       <div className="no-scrollbar px-page mt-3 flex gap-3.5 overflow-x-auto pb-1 pt-1 sm:gap-5">

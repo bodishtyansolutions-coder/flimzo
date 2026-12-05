@@ -206,7 +206,7 @@ export function StoryViewer({ stories, start, onSeen, onClose }: { stories: Stor
             </div>
             <div className="mt-3 flex items-center gap-2.5">
               <span className="grid size-8 place-items-center rounded-full bg-violet text-[15px] font-bold tracking-[-0.06em]">f</span>
-              <p className="text-[14px] font-semibold">flimzo</p>
+              <p className="text-[14px] font-semibold">flimza</p>
               <p className="text-[13px] text-white/70">{story.label}</p>
               <p className="text-[13px] text-white/45" suppressHydrationWarning>{ago(story.postedAt)}</p>
               <div className="pointer-events-auto ml-auto flex items-center gap-1" data-story-ui>
