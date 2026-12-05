@@ -8,6 +8,7 @@ import { analyticsAllowed } from "@/lib/consent";
 const KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 const HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com";
 let started = false;
+const PRIVATE = /^\/(admin|studio)(\/|$)/;
 
 /** Analytics run only with consent, and never with a GPC/DNT signal. */
 function optedOut() {
@@ -23,7 +24,9 @@ function startPosthog() {
     capture_pageview: "history_change",
     capture_pageleave: true,
     person_profiles: "identified_only",
-    session_recording: { maskAllInputs: true },
+    // replays mask every typed value (passwords, emails, card fields) and anything marked data-private
+    session_recording: { maskAllInputs: true, maskTextSelector: "[data-private]" },
+    disable_session_recording: PRIVATE.test(location.pathname),
   });
   started = true;
 }
@@ -69,6 +72,11 @@ function PageViews() {
   }, []);
   useEffect(() => {
     track("$pageview", { search: search.toString() });
+    // session replay: never on admin or studio screens
+    if (KEY && started) {
+      if (PRIVATE.test(pathname)) posthog.stopSessionRecording();
+      else if (!posthog.sessionRecordingStarted()) posthog.startSessionRecording();
+    }
   }, [pathname, search]);
   return null;
 }
