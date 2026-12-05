@@ -1,5 +1,5 @@
 import { cookies, headers } from "next/headers";
-import { hit, clientIp, readJson } from "@/lib/rate-limit";
+import { hit, readJson } from "@/lib/rate-limit";
 import { SRC_COOKIE, device, isBot, place, sendTelegram, sourceLabel, telegramOn, tg } from "@/lib/telegram";
 
 const clip = (v: unknown, n = 200) => (typeof v === "string" ? v.slice(0, n) : undefined);
@@ -18,8 +18,8 @@ export async function POST(req: Request) {
     const jar = await cookies();
     if (!jar.get(SRC_COOKIE)) jar.set(SRC_COOKIE, JSON.stringify(src), { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 30, path: "/" });
 
-    // the same network counts once every 6 hours, and the group gets at most 60 visitor alerts an hour
-    if (!telegramOn() || !(await hit(`visit:${await clientIp()}`, 1, 6 * 3600)).ok || !(await hit("visit:all", 60, 3600)).ok) return new Response(null, { status: 204 });
+    // every new visit (new tab/session) alerts; capped at 20 a minute, under Telegram's per-group limit
+    if (!telegramOn() || !(await hit("visit:all", 20, 60)).ok) return new Response(null, { status: 204 });
 
     await sendTelegram(
       [
