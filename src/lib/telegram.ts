@@ -11,8 +11,8 @@ export const telegramOn = () => Boolean(TOKEN && CHAT);
 
 export const tg = (s: string) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
 
-export async function sendTelegram(html: string) {
-  if (!TOKEN || !CHAT) return;
+export async function sendTelegram(html: string): Promise<{ ok: boolean; error?: string }> {
+  if (!TOKEN || !CHAT) return { ok: false, error: "TELEGRAM_BOT_TOKEN is not set" };
   try {
     const r = await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`, {
       method: "POST",
@@ -20,9 +20,14 @@ export async function sendTelegram(html: string) {
       body: JSON.stringify({ chat_id: CHAT, text: html, parse_mode: "HTML", link_preview_options: { is_disabled: true } }),
       signal: AbortSignal.timeout(4000),
     });
-    if (!r.ok) console.error("[flimza:telegram]", r.status, (await r.text()).slice(0, 200));
+    if (r.ok) return { ok: true };
+    const error = (await r.text()).slice(0, 300);
+    console.error("[flimza:telegram]", r.status, error);
+    return { ok: false, error };
   } catch (e) {
-    console.error("[flimza:telegram]", e instanceof Error ? e.message : e);
+    const error = e instanceof Error ? e.message : String(e);
+    console.error("[flimza:telegram]", error);
+    return { ok: false, error };
   }
 }
 
