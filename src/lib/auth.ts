@@ -24,7 +24,12 @@ export const auth = betterAuth({
   appName: "Flimzo",
   baseURL: env.appUrl,
   secret: secret ?? "flimzo-local-dev-secret-change-me-0123456789",
-  trustedOrigins: [env.appUrl],
+  // The site's own URL plus the addresses Vercel serves it from (production alias, branch and deploy URLs)
+  trustedOrigins: [
+    ...new Set(
+      [env.appUrl, ...[process.env.VERCEL_PROJECT_PRODUCTION_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL].filter(Boolean).map((h) => `https://${h}`)].map((u) => u.replace(/\/$/, "")),
+    ),
+  ],
   // stops password guessing and sign-up floods (Better Auth turns this off in development by default)
   rateLimit: {
     // on for live sites; locally only with AUTH_RATE_LIMIT=1 so testing logins isn't blocked
