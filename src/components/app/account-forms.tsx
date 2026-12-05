@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, Check } from "@/components/icons";
 import { authClient } from "@/lib/auth-client";
+import { resetIdentity } from "@/components/analytics";
 import { updateProfile } from "@/lib/actions";
 
 export function AccountForms({ name }: { name: string }) {
@@ -54,7 +55,8 @@ export function AccountForms({ name }: { name: string }) {
       </section>
       <button
         onClick={async () => {
-          await authClient.signOut();
+          const { error } = await authClient.signOut();
+          if (!error) resetIdentity();
           router.push("/");
           router.refresh();
         }}

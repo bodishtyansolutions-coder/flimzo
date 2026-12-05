@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { BookOpen, Bookmark, Coins, Gift, LifeBuoy, LogOut, Pencil, Settings, Shield, UserRound, UserCircle, Receipt } from "@/components/icons";
 import { authClient } from "@/lib/auth-client";
+import { resetIdentity } from "@/components/analytics";
 import { Avatar } from "../social/avatar";
 
 export function AccountMenu({ name, email, image, avatar, staff, coins, pass }: { name: string; email: string; image?: string | null; avatar: string; staff: boolean; coins: number | null; pass: boolean }) {
@@ -70,7 +71,8 @@ export function AccountMenu({ name, email, image, avatar, staff, coins, pass }: 
             <div className="my-1 h-px bg-white/8" />
             <button
               onClick={async () => {
-                await authClient.signOut();
+                const { error } = await authClient.signOut();
+                if (!error) resetIdentity();
                 setOpen(false);
                 router.push("/");
                 router.refresh();

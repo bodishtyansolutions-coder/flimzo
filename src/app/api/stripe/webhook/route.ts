@@ -5,6 +5,14 @@ import { env } from "@/lib/env";
 import { fulfill, extendPass, startReferralTrial } from "@/lib/wallet";
 import { recordCommission, voidCommissionForPurchase } from "@/lib/affiliate";
 import { getDb, schema as s } from "@/lib/db";
+import { getPostHogServerClient } from "@/lib/posthog-server";
+
+async function captureRevenueEvent(userId: string, event: "checkout_completed" | "subscription_renewed", properties: Record<string, unknown>) {
+  const posthog = getPostHogServerClient();
+  if (!posthog) return;
+  posthog.capture({ distinctId: userId, event, properties });
+  await posthog.flush().catch(() => {});
+}
 
 export async function POST(req: Request) {
   if (!stripe || !env.stripeWebhookSecret) return new Response("Stripe not configured", { status: 400 });
@@ -21,12 +29,16 @@ export async function POST(req: Request) {
       const cs = evt.data.object;
       const userId = cs.metadata?.userId;
       const productId = cs.metadata?.productId;
-      if (userId && cs.metadata?.trialDays && cs.payment_status === "no_payment_required") {
-        await startReferralTrial(userId, "stripe", cs.id, Number(cs.metadata.trialDays));
+      const [existingPurchase] = await db.select({ id: s.purchase.id }).from(s.purchase).where(eq(s.purchase.providerRef, cs.id));
+      if (!existingPurchase && userId && cs.metadata?.trialDays && cs.payment_status === "no_payment_required") {
+        const trialDays = Number(cs.metadata.trialDays);
+        await startReferralTrial(userId, "stripe", cs.id, trialDays);
         if (cs.subscription) await db.update(s.wallet).set({ stripeSubscriptionId: String(cs.subscription) }).where(eq(s.wallet.userId, userId));
-      } else if (userId && productId && cs.payment_status === "paid") {
+        await captureRevenueEvent(userId, "checkout_completed", { product_id: productId ?? "pass_month", amount_cents: 0, trial_days: trialDays, provider: "stripe", $insert_id: `stripe:${evt.id}` });
+      } else if (!existingPurchase && userId && productId && cs.payment_status === "paid") {
         await fulfill(userId, productId, "stripe", cs.id, cs.amount_total ?? undefined);
         if (cs.subscription) await db.update(s.wallet).set({ stripeSubscriptionId: String(cs.subscription) }).where(eq(s.wallet.userId, userId));
+        await captureRevenueEvent(userId, "checkout_completed", { product_id: productId, amount_cents: cs.amount_total ?? 0, provider: "stripe", $insert_id: `stripe:${evt.id}` });
       }
       break;
     }
@@ -36,9 +48,13 @@ export async function POST(req: Request) {
       const meta = inv.parent?.subscription_details?.metadata ?? inv.subscription_details?.metadata;
       const line = inv.lines?.data?.[0];
       if (meta?.userId && meta.productId && inv.billing_reason === "subscription_cycle" && line?.period?.end) {
-        await extendPass(meta.userId, meta.productId, 0, new Date(line.period.end * 1000));
-        await db.insert(s.purchase).values({ id: `pur_${inv.id}`, userId: meta.userId, productId: meta.productId, amountCents: inv.amount_paid, provider: "stripe", providerRef: inv.id ?? null }).onConflictDoNothing();
-        await recordCommission({ id: `pur_${inv.id}`, userId: meta.userId, productId: meta.productId, amountCents: inv.amount_paid });
+        const [existingRenewal] = await db.select({ id: s.purchase.id }).from(s.purchase).where(eq(s.purchase.providerRef, inv.id));
+        if (!existingRenewal) {
+          await extendPass(meta.userId, meta.productId, 0, new Date(line.period.end * 1000));
+          await db.insert(s.purchase).values({ id: `pur_${inv.id}`, userId: meta.userId, productId: meta.productId, amountCents: inv.amount_paid, provider: "stripe", providerRef: inv.id ?? null });
+          await recordCommission({ id: `pur_${inv.id}`, userId: meta.userId, productId: meta.productId, amountCents: inv.amount_paid });
+          await captureRevenueEvent(meta.userId, "subscription_renewed", { product_id: meta.productId, amount_cents: inv.amount_paid, provider: "stripe", $insert_id: `stripe:${evt.id}` });
+        }
       }
       break;
     }

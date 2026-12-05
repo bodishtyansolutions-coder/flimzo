@@ -6,6 +6,7 @@ import { env, COMPANY } from "./env";
 import { FAQ } from "./faq";
 import { PRODUCTS } from "./products";
 import { uid, money } from "./utils";
+import { getPostHogServerClient } from "./posthog-server";
 
 export type Msg = { id: number; sender: string; authorName: string | null; body: string; createdAt: Date };
 
@@ -42,9 +43,69 @@ function faqFallback(q: string) {
   return "I'm not sure about that one. Could you tell me a bit more, or tap Talk to a person and someone from the team will jump in.";
 }
 
-async function botReply(history: Msg[]): Promise<string> {
+type AiMessage = { role: "system" | "user" | "assistant"; content: string };
+
+type SupportGeneration = {
+  conversationId: string;
+  distinctId?: string;
+  traceId: string;
+  messages: AiMessage[];
+  output: string | null;
+  inputTokens?: number;
+  outputTokens?: number;
+  latency: number;
+  httpStatus?: number;
+  error?: string;
+};
+
+async function captureSupportGeneration(generation: SupportGeneration) {
+  const posthog = getPostHogServerClient();
+  if (!posthog) return;
+
+  try {
+    posthog.captureAi({
+      distinctId: generation.distinctId,
+      event: "$ai_generation",
+      properties: {
+        $ai_trace_id: generation.traceId,
+        $ai_session_id: generation.conversationId,
+        $ai_model: env.deepseekModel,
+        $ai_provider: "deepseek",
+        $ai_base_url: env.deepseekBaseUrl,
+        $ai_input: generation.messages,
+        ...(generation.output !== null
+          ? { $ai_output_choices: [{ role: "assistant", content: generation.output }] }
+          : {}),
+        ...(generation.inputTokens !== undefined ? { $ai_input_tokens: generation.inputTokens } : {}),
+        ...(generation.outputTokens !== undefined ? { $ai_output_tokens: generation.outputTokens } : {}),
+        $ai_latency: generation.latency,
+        $ai_temperature: 0.3,
+        $ai_max_tokens: 400,
+        ...(generation.httpStatus !== undefined ? { $ai_http_status: generation.httpStatus } : {}),
+        ...(generation.error ? { $ai_is_error: true, $ai_error: generation.error } : {}),
+      },
+    });
+    await posthog.flush().catch(() => {});
+  } catch {
+    // AI Observability must never affect the support reply.
+  }
+}
+
+async function botReply(history: Msg[], context: { conversationId: string; distinctId?: string }): Promise<string> {
   const last = history[history.length - 1]?.body ?? "";
   if (!env.deepseekKey) return faqFallback(last);
+
+  const messages: AiMessage[] = [
+    { role: "system", content: systemPrompt() },
+    ...history
+      .filter((m) => m.sender === "user" || m.sender === "bot")
+      .slice(-12)
+      .map((m): AiMessage => ({ role: m.sender === "user" ? "user" : "assistant", content: m.body })), 
+  ];
+  const traceId = crypto.randomUUID();
+  const startedAt = Date.now();
+  let httpStatus: number | undefined;
+
   try {
     const res = await fetch(`${env.deepseekBaseUrl}/chat/completions`, {
       method: "POST",
@@ -53,17 +114,38 @@ async function botReply(history: Msg[]): Promise<string> {
         model: env.deepseekModel,
         temperature: 0.3,
         max_tokens: 400,
-        messages: [
-          { role: "system", content: systemPrompt() },
-          ...history.filter((m) => m.sender === "user" || m.sender === "bot").slice(-12).map((m) => ({ role: m.sender === "user" ? "user" : "assistant", content: m.body })),
-        ],
+        messages,
       }),
       signal: AbortSignal.timeout(20000),
     });
+    httpStatus = res.status;
     if (!res.ok) throw new Error(`DeepSeek ${res.status}`);
+
     const j = await res.json();
-    return String(j.choices?.[0]?.message?.content ?? "").trim() || faqFallback(last);
+    const output = String(j.choices?.[0]?.message?.content ?? "").trim();
+    const usage = j.usage as { prompt_tokens?: unknown; completion_tokens?: unknown } | undefined;
+    await captureSupportGeneration({
+      ...context,
+      traceId,
+      messages,
+      output,
+      inputTokens: typeof usage?.prompt_tokens === "number" ? usage.prompt_tokens : undefined,
+      outputTokens: typeof usage?.completion_tokens === "number" ? usage.completion_tokens : undefined,
+      latency: (Date.now() - startedAt) / 1000,
+      httpStatus,
+    });
+    return output || faqFallback(last);
   } catch (e) {
+    const error = e instanceof Error ? e.message : "DeepSeek request failed";
+    await captureSupportGeneration({
+      ...context,
+      traceId,
+      messages,
+      output: null,
+      latency: (Date.now() - startedAt) / 1000,
+      httpStatus,
+      error,
+    });
     console.error("[support] reply failed", e);
     return faqFallback(last);
   }
@@ -119,7 +201,7 @@ export async function addUserMessage(conversationId: string, body: string, autho
     .where(eq(s.conversation.id, conversationId));
   if (c.status === "bot") {
     const history = await listMessages(conversationId);
-    let reply = await botReply(history);
+    let reply = await botReply(history, { conversationId, distinctId: c.userId ?? c.guestId ?? undefined });
     const handoff = reply.includes(HANDOFF);
     reply = reply.replace(HANDOFF, "").trim();
     await db.insert(s.message).values({ conversationId, sender: "bot", authorName: "Flimza Help", body: reply });
