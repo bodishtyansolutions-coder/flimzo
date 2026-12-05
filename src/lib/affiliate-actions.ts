@@ -102,7 +102,7 @@ export async function applyAffiliate(input: Application): Promise<R> {
     else await db.insert(s.affiliate).values({ id: uid("aff"), userId: v.id, ...row });
     const staff = await db.select({ id: s.user.id }).from(s.user).where(eq(s.user.role, "admin"));
     await notify(staff.map((x) => x.id), { kind: "affiliate", title: `New partner application: ${displayName}`, body: `flimza.com/${handle}`, href: "/admin/affiliates/applications" });
-    await sendEmail(v.email, "We got your Flimza partner application", `<p>Hi ${escapeHtml(displayName)},</p><p>Thanks for applying to the Flimza Partner Program. We review every application by hand and usually reply within 2 business days.</p><p>Your requested link: <b>flimza.com/${handle}</b></p><p>The Flimza team</p>`);
+    await sendEmail(v.email, "We got your Flimza partner application", `<p>Hi ${escapeHtml(displayName)},</p><p>Thanks for applying to the Flimza Partner Program. We review every application by hand and usually reply within 2 business days.</p><p>Your requested link: <b>flimza.com/${handle}</b></p><p>George<br>Flimza</p>`);
     revalidatePath("/partners/dashboard");
     return { ok: true };
   } catch (e) {
@@ -170,12 +170,12 @@ export const reviewAffiliate = wrap(async (id: string, decision: "approve" | "re
     const rate = opts.rate == null ? null : Math.max(1, Math.min(90, Math.round(opts.rate)));
     await db.update(s.affiliate).set({ status: "approved", handle, rate, reviewNote: note, reviewedBy: me.name, reviewedAt: new Date(), approvedAt: a.approvedAt ?? new Date(), updatedAt: new Date() }).where(eq(s.affiliate.id, id));
     await notify([a.userId], { kind: "affiliate", title: "You're in! Welcome to the Flimza Partner Program", body: `Your page is live at flimza.com/${handle}`, href: "/partners/dashboard" });
-    await sendEmail(a.email, "You're approved: welcome to Flimza Partners", `<p>Hi ${escapeHtml(a.displayName)},</p><p>Great news, you're approved. Your personal page is live:</p><p><a href="${partnerUrl(handle)}"><b>flimza.com/${handle}</b></a></p><p>Everyone who joins through it gets their first month of Flimza Pass free, and you earn ${rate ?? (await getAffiliateSettings()).rate}% of everything they pay, for as long as they stay.</p><p>Track clicks, signups and earnings in your <a href="${partnerUrl("partners/dashboard")}">partner dashboard</a>.</p><p>The Flimza team</p>`);
+    await sendEmail(a.email, "You're approved: welcome to Flimza Partners", `<p>Hi ${escapeHtml(a.displayName)},</p><p>Great news, you're approved. Your personal page is live:</p><p><a href="${partnerUrl(handle)}"><b>flimza.com/${handle}</b></a></p><p>Everyone who joins through it gets their first month of Flimza Pass free, and you earn ${rate ?? (await getAffiliateSettings()).rate}% of everything they pay, for as long as they stay.</p><p>Track clicks, signups and earnings in your <a href="${partnerUrl("partners/dashboard")}">partner dashboard</a>.</p><p>George<br>Flimza</p>`);
     revalidatePath(`/${handle}`);
   } else {
     await db.update(s.affiliate).set({ status: "rejected", reviewNote: note, reviewedBy: me.name, reviewedAt: new Date(), updatedAt: new Date() }).where(eq(s.affiliate.id, id));
     await notify([a.userId], { kind: "affiliate", title: "Update on your partner application", body: note || "We can't approve it right now.", href: "/partners/dashboard" });
-    await sendEmail(a.email, "Your Flimza partner application", `<p>Hi ${escapeHtml(a.displayName)},</p><p>Thank you for applying. We can't approve your application right now.${note ? `</p><p>${escapeHtml(note)}` : ""}</p><p>You're welcome to apply again later.</p><p>The Flimza team</p>`);
+    await sendEmail(a.email, "Your Flimza partner application", `<p>Hi ${escapeHtml(a.displayName)},</p><p>Thank you for applying. We can't approve your application right now.${note ? `</p><p>${escapeHtml(note)}` : ""}</p><p>You're welcome to apply again later.</p><p>George<br>Flimza</p>`);
     revalidatePath(`/${a.handle}`);
   }
   revalidatePath("/admin/affiliates");

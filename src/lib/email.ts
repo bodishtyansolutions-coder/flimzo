@@ -42,16 +42,22 @@ const toText = (html: string) =>
  * Sends one email through Resend. Without RESEND_API_KEY the email is printed to the server log instead,
  * so sign-up and password reset can be tried locally. Plain HTML fragments get the Flimza frame automatically.
  */
-export async function sendEmail(to: string, subject: string, html: string, opts: { preheader?: string; replyTo?: string } = {}) {
+/** Who an email comes from: "system" = no-reply (codes and links), "personal" = George, "support" = the support desk. */
+export type Sender = "system" | "personal" | "support";
+
+export async function sendEmail(to: string, subject: string, html: string, opts: { preheader?: string; replyTo?: string; sender?: Sender } = {}) {
+  const sender = opts.sender ?? "personal";
+  const from = sender === "system" ? env.emailFrom : sender === "support" ? env.emailFromSupport : env.emailFromPersonal;
+  const replyTo = opts.replyTo ?? (sender === "system" ? env.emailReplyTo : undefined);
   const full = /<html[\s>]/i.test(html) ? html : layout(html, opts);
   if (!env.resendKey) {
     if (process.env.NODE_ENV === "production") console.warn("[flimza:email] RESEND_API_KEY is not set: email not sent", { to: to.replace(/(.).+@/, "$1***@"), subject });
-    else console.log(`\n[flimza:email] To: ${to}\nSubject: ${subject}\n${toText(html)}\n`);
+    else console.log(`\n[flimza:email] From: ${from}\nTo: ${to}\nSubject: ${subject}\n${toText(html)}\n`);
     return { ok: false as const, skipped: true };
   }
   const { Resend } = await import("resend");
   const resend = new Resend(env.resendKey);
-  const { error } = await resend.emails.send({ from: env.emailFrom, to, subject, html: full, text: toText(html), ...(opts.replyTo ? { replyTo: opts.replyTo } : {}) });
+  const { error } = await resend.emails.send({ from, to, subject, html: full, text: toText(html), ...(replyTo ? { replyTo } : {}) });
   if (error) {
     console.error("[flimza:email] send failed", error.name, error.message);
     return { ok: false as const, error: error.message };

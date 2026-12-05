@@ -147,6 +147,6 @@ export async function agentReply(conversationId: string, agent: { id: string; na
   await db.update(s.conversation).set({ status: "open", assignedTo: agent.id, agentUnread: false, lastMessageAt: new Date() }).where(eq(s.conversation.id, conversationId));
   if (c.channel === "form" && c.email) {
     const { sendEmail } = await import("./email");
-    await sendEmail(c.email, `Re: ${c.subject}`, `<p>${escapeHtml(text).replace(/\n/g, "<br/>")}</p><p>— ${escapeHtml(agent.name.split(" ")[0])}, Flimza Support</p>`);
+    await sendEmail(c.email, `Re: ${c.subject}`, `<p>${escapeHtml(text).replace(/\n/g, "<br/>")}</p><p>— ${escapeHtml(agent.name.split(" ")[0])}, Flimza Support</p>`, { sender: "support" });
   }
 }

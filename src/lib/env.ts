@@ -6,7 +6,13 @@ export const env = {
   deepseekModel: process.env.DEEPSEEK_MODEL ?? "deepseek-chat",
   deepseekBaseUrl: process.env.DEEPSEEK_BASE_URL ?? "https://api.deepseek.com",
   resendKey: process.env.RESEND_API_KEY,
-  emailFrom: process.env.EMAIL_FROM ?? "Flimza <hello@flimza.com>",
+  // codes, links and receipts: nobody reads replies, so they go to support
+  emailFrom: process.env.EMAIL_FROM ?? "Flimza <no-reply@flimza.com>",
+  // welcome, partner and story emails: from a real person
+  emailFromPersonal: process.env.EMAIL_FROM_PERSONAL ?? "George at Flimza <george@flimza.com>",
+  // replies to support conversations
+  emailFromSupport: process.env.EMAIL_FROM_SUPPORT ?? "Flimza Support <support@flimza.com>",
+  emailReplyTo: process.env.EMAIL_REPLY_TO ?? "support@flimza.com",
   posthogKey: process.env.NEXT_PUBLIC_POSTHOG_KEY,
   posthogHost: process.env.NEXT_PUBLIC_POSTHOG_HOST ?? "https://us.i.posthog.com",
   posthogPersonalKey: process.env.POSTHOG_PERSONAL_API_KEY,
