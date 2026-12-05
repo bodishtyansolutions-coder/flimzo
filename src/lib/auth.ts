@@ -133,6 +133,7 @@ export const auth = betterAuth({
           // partner program: tie the viewer to the partner whose page or link they came from
           const cookie = ctx?.headers?.get("cookie") ?? ctx?.request?.headers.get("cookie");
           await (await import("./affiliate")).attributeSignup(u.id, cookie).catch((e) => console.error("affiliate attribution", e));
+          await signupAlert(u, ctx).catch((e) => console.error("signup alert", e));
           // accounts created through a sign-in link are already confirmed and never pass afterEmailVerification
           if (u.emailVerified) await welcomeEmail(u).catch((e) => console.error("welcome email", e));
         },
@@ -152,3 +153,42 @@ export const auth = betterAuth({
 });
 
 export type Session = typeof auth.$Infer.Session;
+
+/** Telegram alert for the owner: who signed up, how, from where. */
+async function signupAlert(u: { id: string; name?: string | null; email: string; emailVerified?: boolean }, ctx: unknown) {
+  const t = await import("./telegram");
+  if (!t.telegramOn()) return;
+  const c = ctx as { headers?: Headers; request?: Request; path?: string } | null | undefined;
+  const h = c?.headers ?? c?.request?.headers ?? new Headers();
+  const cookie = h.get("cookie") ?? "";
+  const read = (name: string) => {
+    const m = cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+    return m ? decodeURIComponent(m[1]) : "";
+  };
+  let src: Record<string, string> = {};
+  try {
+    src = JSON.parse(read(t.SRC_COOKIE) || "{}");
+  } catch {}
+  const path = c?.path ?? "";
+  const method = path.includes("magic-link") ? "Email sign-in link" : path.includes("callback") || path.includes("social") ? "Google" : "Email + password";
+  const db = await getDb();
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.user);
+  const partner = read("flz_aff") ? (await db.select({ handle: schema.affiliate.handle }).from(schema.affiliate).where(eq(schema.affiliate.id, read("flz_aff"))))[0]?.handle : undefined;
+  await t.sendTelegram(
+    [
+      "🎉 <b>New sign-up on Flimza</b>",
+      "",
+      `👤 <b>${t.tg(u.name?.trim() || "No name")}</b>`,
+      `✉️ ${t.tg(u.email)}`,
+      `🔐 ${method}`,
+      "",
+      `📍 ${t.tg(t.place(h))}`,
+      `🔗 Came from: <b>${t.tg(t.sourceLabel(src))}</b>`,
+      src.landing ? `🛬 First page: <code>${t.tg(src.landing)}</code>` : "",
+      partner ? `🤝 Partner: @${t.tg(partner)}` : "",
+      t.tg(t.device(h.get("user-agent") ?? "")),
+      "",
+      `📈 Total accounts: <b>${n}</b>`,
+    ].filter((l, i, a) => l !== "" || (a[i - 1] ?? "") !== "").join("\n"),
+  );
+}

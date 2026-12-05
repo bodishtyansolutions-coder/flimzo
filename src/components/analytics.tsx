@@ -59,6 +59,15 @@ function PageViews() {
   const pathname = usePathname();
   const search = useSearchParams();
   useEffect(() => {
+    // one anonymous visit ping per browser session (source + coarse location for the owner's alerts)
+    try {
+      if (!sessionStorage.getItem("flz_v") && !PRIVATE.test(location.pathname)) {
+        sessionStorage.setItem("flz_v", "1");
+        const q = new URLSearchParams(location.search);
+        const body = JSON.stringify({ ref: document.referrer, path: location.pathname, utm_source: q.get("utm_source") ?? undefined, utm_medium: q.get("utm_medium") ?? undefined, utm_campaign: q.get("utm_campaign") ?? undefined });
+        fetch("/api/visit", { method: "POST", body, keepalive: true, headers: { "content-type": "application/json" } }).catch(() => {});
+      }
+    } catch {}
     startPosthog();
     const on = () => {
       if (analyticsAllowed()) {
