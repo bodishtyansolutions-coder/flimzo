@@ -71,7 +71,7 @@ export function Header({ viewer, coins, pass }: { viewer: ChromeViewer; coins: n
                 className="flex h-10 items-center gap-2 overflow-hidden rounded-[10px] bg-[rgb(139_136_146/0.24)] px-3"
               >
                 <Search size={18} className="shrink-0 text-white/56" />
-                <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => !q && setSearching(false)} placeholder="Series, genres, actors" className="w-full bg-transparent text-[15px] outline-none placeholder:text-white/40" />
+                <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => !q && setSearching(false)} placeholder="Series and genres" className="w-full bg-transparent text-[15px] outline-none placeholder:text-white/40" />
                 <button type="button" onClick={() => setSearching(false)} aria-label="Close search" className="text-white/56 hover:text-white"><X size={16} /></button>
               </motion.form>
             ) : (
