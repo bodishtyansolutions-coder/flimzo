@@ -4,6 +4,12 @@ import { addUserMessage, findConversation, listMessages, requestHuman, startConv
 import { getDb, schema as s } from "@/lib/db";
 import { and, desc, eq } from "drizzle-orm";
 import { limit, readJson } from "@/lib/rate-limit";
+import { emitPostHogLog, flushPostHogLogs } from "@/lib/posthog-logs";
+import { after } from "next/server";
+
+function flushPostHogLogsAfterResponse() {
+  after(flushPostHogLogs);
+}
 
 async function owner() {
   const v = await getViewer();
@@ -49,6 +55,8 @@ export async function POST(req: Request) {
 
   if (action === "start") {
     const id = await startConversation({ userId: o.userId, guestId: o.guestId!, name: o.v?.name, email: o.v?.email });
+    emitPostHogLog("support conversation started", { action: "conversation_started", channel: "chat" });
+    flushPostHogLogsAfterResponse();
     return Response.json({ id });
   }
 
@@ -60,12 +68,21 @@ export async function POST(req: Request) {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !message) return Response.json({ error: "Please add your email and a message." }, { status: 400 });
     const id = await startConversation({ userId: o.userId, guestId: o.guestId, name: name || o.v?.name, email }, { subject, channel: "form", status: "waiting" });
     await addUserMessage(id, message, name || o.v?.name);
+    emitPostHogLog("support conversation started", { action: "conversation_started", channel: "form" });
+    flushPostHogLogsAfterResponse();
     return Response.json({ id });
   }
 
   const c = await findConversation(String(body.id ?? ""), o);
   if (!c) return Response.json({ error: "Conversation not found" }, { status: 404 });
-  if (action === "message") await addUserMessage(c.id, String(body.body ?? ""), o.v?.name);
-  else if (action === "human") await requestHuman(c.id);
+  if (action === "message") {
+    await addUserMessage(c.id, String(body.body ?? ""), o.v?.name);
+    emitPostHogLog("support message processed", { action: "message_processed", channel: c.channel });
+    flushPostHogLogsAfterResponse();
+  } else if (action === "human") {
+    await requestHuman(c.id);
+    emitPostHogLog("support human handoff requested", { action: "human_handoff_requested", channel: c.channel });
+    flushPostHogLogsAfterResponse();
+  }
   return Response.json({ ok: true });
 }

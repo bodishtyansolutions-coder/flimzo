@@ -61,13 +61,13 @@ export async function toggleLike(episodeId: string): Promise<R<{ liked: boolean 
   return { ok: true, liked: true };
 }
 
-export async function unlock(episodeId: string): Promise<R<{ need?: number }>> {
+export async function unlock(episodeId: string): Promise<R<{ already: boolean }>> {
   const v = await me();
   if (!v) return { ok: false, error: "Log in to unlock", needLogin: true };
   const r = await unlockEpisode(v.id, episodeId);
-  if (!r.ok) return { ok: false, error: r.error, ...(r.need ? { need: r.need } : {}) } as R;
+  if (!r.ok) return { ok: false, error: r.error, ...(r.need ? { need: r.need } : {}) } as R<{ already: boolean }>;
   revalidatePath("/wallet");
-  return { ok: true };
+  return { ok: true, already: r.already };
 }
 
 export async function saveProgress(episodeId: string, seriesId: string, positionSec: number, completed: boolean) {

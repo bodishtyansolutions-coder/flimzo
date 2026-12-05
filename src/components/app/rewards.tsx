@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Check, Coins, Gift, Copy, Users, Flame } from "@/components/icons";
 import { checkIn, claimMission } from "@/lib/actions";
 import { cn } from "@/lib/utils";
+import { track } from "../analytics";
 
 type M = { id: string; title: string; coins: number; goal: number; value: number; claimed: boolean };
 
@@ -54,6 +55,7 @@ export function Rewards(p: { name: string; ladder: number[]; streak: number; che
                   setChecked(true);
                   setStreak(r.streak);
                   gain(r.coins);
+                  track("daily_check_in_completed", { streak: r.streak, coins: r.coins });
                 }
               })
             }

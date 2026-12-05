@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useEffect } from "react";
+import posthog from "posthog-js";
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     console.error(error);
+    posthog.captureException(error);
   }, [error]);
   return (
     <div className="relative isolate grid min-h-[80vh] place-items-center overflow-hidden px-6 text-center">

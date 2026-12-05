@@ -6,6 +6,7 @@ import { useState } from "react";
 import { motion } from "motion/react";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "@/components/icons";
 import { authClient } from "@/lib/auth-client";
+import { track } from "../analytics";
 
 function Field({ label, type = "text", name, autoComplete, required = true, defaultValue }: { label: string; type?: string; name: string; autoComplete?: string; required?: boolean; defaultValue?: string }) {
   const [show, setShow] = useState(false);
@@ -62,11 +63,13 @@ export function LoginForm() {
           const { error } = await authClient.signIn.magicLink({ email, callbackURL: next, newUserCallbackURL: next, errorCallbackURL: "/login?link=expired" });
           setLoading(false);
           if (error) return setError(error.status === 429 ? "Too many links asked for. Try again in a few minutes." : error.message ?? "We couldn't send the link. Try again.");
+          track("magic_link_requested");
           return setSentTo(email);
         }
         const { error } = await authClient.signIn.email({ email, password: String(f.get("password")), rememberMe: true });
         setLoading(false);
         if (error) return setError(error.status === 429 ? "Too many tries. Wait a minute and try again." : error.message ?? "Those details don't match an account.");
+        track("user_signed_in", { method: "password" });
         router.push(next);
         router.refresh();
       }}
@@ -108,6 +111,7 @@ export function SignupForm() {
         }
         const invite = String(f.get("invite") || "").trim();
         if (invite) await fetch("/api/referral", { method: "POST", body: JSON.stringify({ code: invite }), headers: { "content-type": "application/json" } });
+        track("user_signed_up", { referralApplied: Boolean(invite) });
         router.push(next);
         router.refresh();
       }}

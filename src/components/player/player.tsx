@@ -325,6 +325,7 @@ function Slide({ index, p, ep, active, near, muted, setMuted, inList, setInList,
     if (r.ok) {
       setLiked(r.liked);
       setLikes((n) => n + (r.liked ? 1 : -1));
+      track("episode_like_updated", { seriesId: p.series.id, episodeId: ep.id, liked: r.liked });
     }
   }
 
@@ -553,7 +554,10 @@ function Rail({ p, ep, liked, likes, commentCount, inList, like, setInList, setS
         onClick={async () => {
           const r = await toggleList(p.series.id);
           if (!r.ok && r.needLogin) return setToast("Log in to save series");
-          if (r.ok) setInList(r.inList);
+          if (r.ok) {
+            setInList(r.inList);
+            track("series_list_updated", { seriesId: p.series.id, inList: r.inList });
+          }
         }}
         label="My List"
       >
@@ -611,6 +615,7 @@ function UnlockSheet({ p, ep }: { p: Props; ep: FeedEpisode }) {
                   if (!enough) return router.push(`/wallet?need=${p.series.coinPrice - p.coins}&back=${here}`);
                   const r = await unlock(ep.id);
                   if (!r.ok) return setErr(r.error === "not_enough_coins" ? "Not enough coins" : r.error);
+                  if (!r.already) track("episode_unlocked", { seriesId: p.series.id, episodeId: ep.id, coinPrice: p.series.coinPrice });
                   router.refresh();
                 })
               }

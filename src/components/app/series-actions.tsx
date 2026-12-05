@@ -21,7 +21,7 @@ export function SeriesActions({ seriesId, slug, title, inList, rating }: { serie
   const RateIcon = rate === 2 ? Heart : rate === -1 ? ThumbsDown : ThumbsUp;
   return (
     <>
-      <button aria-pressed={list} aria-label={list ? "Remove from My List" : "Add to My List"} title={list ? "Saved. We'll notify you about new episodes." : "Save and get new-episode alerts"} className="btn btn-glass h-11 px-5" onClick={() => start(async () => { const r = await toggleList(seriesId); if (guard(r) && r.ok) setList(r.inList); })}>
+      <button aria-pressed={list} aria-label={list ? "Remove from My List" : "Add to My List"} title={list ? "Saved. We'll notify you about new episodes." : "Save and get new-episode alerts"} className="btn btn-glass h-11 px-5" onClick={() => start(async () => { const r = await toggleList(seriesId); if (guard(r) && r.ok) { setList(r.inList); track("series_list_updated", { seriesId, inList: r.inList }); } })}>
         {list ? <Check size={18} /> : <Plus size={18} />} My List
       </button>
       <div className="relative" onMouseLeave={() => setOpen(false)}>
@@ -39,7 +39,7 @@ export function SeriesActions({ seriesId, slug, title, inList, rating }: { serie
                 <button
                   key={val}
                   title={label}
-                  onClick={() => start(async () => { const nv = rate === val ? 0 : val; const r = await rateSeries(seriesId, nv as -1 | 0 | 1 | 2); if (guard(r)) setRate(nv); setOpen(false); })}
+                  onClick={() => start(async () => { const nv = rate === val ? 0 : val; const r = await rateSeries(seriesId, nv as -1 | 0 | 1 | 2); if (guard(r)) { setRate(nv); track("series_rated", { seriesId, rating: nv }); } setOpen(false); })}
                   className={cn("grid size-10 place-items-center rounded-full transition hover:bg-white/15", rate === val && "bg-white text-black")}
                 >
                   <Icon size={17} />
