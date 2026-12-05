@@ -1,3 +1,4 @@
+import { money, ownerAlert, tg } from "@/lib/telegram";
 import type Stripe from "stripe";
 import { eq } from "drizzle-orm";
 import { stripe } from "@/lib/stripe";
@@ -23,9 +24,11 @@ export async function POST(req: Request) {
       const productId = cs.metadata?.productId;
       if (userId && cs.metadata?.trialDays && cs.payment_status === "no_payment_required") {
         await startReferralTrial(userId, "stripe", cs.id, Number(cs.metadata.trialDays));
+        await ownerAlert("🎟 Referral free month started", [cs.customer_details?.email ? `✉️ ${tg(cs.customer_details.email)}` : "", `${cs.metadata.trialDays} days free, card on file`], "/admin/affiliates");
         if (cs.subscription) await db.update(s.wallet).set({ stripeSubscriptionId: String(cs.subscription) }).where(eq(s.wallet.userId, userId));
       } else if (userId && productId && cs.payment_status === "paid") {
         await fulfill(userId, productId, "stripe", cs.id, cs.amount_total ?? undefined);
+        await ownerAlert("💰 New payment", [`<b>${money(cs.amount_total ?? 0, cs.currency ?? "usd")}</b> · ${tg(productId)}`, cs.customer_details?.email ? `✉️ ${tg(cs.customer_details.email)}` : "", cs.customer_details?.address?.country ? `📍 ${tg(cs.customer_details.address.country)}` : ""], "/admin");
         if (cs.subscription) await db.update(s.wallet).set({ stripeSubscriptionId: String(cs.subscription) }).where(eq(s.wallet.userId, userId));
       }
       break;
@@ -57,6 +60,7 @@ export async function POST(req: Request) {
       }
       for (const id of refs) {
         await db.update(s.purchase).set({ status: "refunded" }).where(eq(s.purchase.id, id));
+        await ownerAlert("↩️ Payment refunded", [`<b>${money(ch.amount_refunded, ch.currency)}</b>`, `Purchase ${tg(id)}`], "/admin");
         await voidCommissionForPurchase(id);
       }
       break;
@@ -65,6 +69,7 @@ export async function POST(req: Request) {
       const sub = evt.data.object;
       const userId = sub.metadata?.userId;
       if (userId) await db.update(s.wallet).set({ passUntil: new Date(), stripeSubscriptionId: null }).where(eq(s.wallet.userId, userId));
+      if (userId) await ownerAlert("👋 A Flimza Pass subscription ended", [`Plan: ${tg(sub.metadata?.productId ?? "pass")}`], "/admin");
       break;
     }
   }

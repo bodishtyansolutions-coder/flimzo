@@ -1,4 +1,5 @@
 "use server";
+import { money as fmtMoney, ownerAlert, tg } from "./telegram";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
@@ -100,6 +101,13 @@ export const submitTale = guard(async (input: TaleInput & { agree: boolean }): P
     .set({ status, flags, slug: t.status === "draft" ? slugFor(title, t.id) : t.slug, agreementVersion: AGREEMENT_VERSION, agreedAt: new Date(), reviewNote: "", publishedAt: direct ? new Date() : null, updatedAt: new Date() })
     .where(eq(s.tale.id, t.id));
   const [after] = await db.select({ slug: s.tale.slug }).from(s.tale).where(eq(s.tale.id, t.id));
+  await ownerAlert(direct ? "📖 New story published" : "📝 New story waiting for review", [
+    `“${tg(title)}”`,
+    `<i>${tg(hook)}</i>`,
+    `✍️ ${tg(input.anonymous ? "Anonymous" : input.penName || v.name)} · ${words} words`,
+    `🏷 ${tg(input.themes.join(", "))}`,
+    flags.length ? `⚠️ Auto-flags: ${tg(flags.join(", "))}` : "",
+  ], `/admin/stories/${t.id}`);
   revalidatePath("/stories");
   return { ok: true, slug: after.slug, status };
 });
@@ -160,6 +168,7 @@ export const postTaleComment = guard(async (id: string, body: string, parentId?:
   if (await tooMany("tale-comment", 6, 60, v.id)) return { ok: false, error: "You're commenting fast. Wait a minute." };
   const db = await getDb();
   const [c] = await db.insert(s.taleComment).values({ taleId: id, userId: v.id, body: words, parentId: parentId ?? null }).returning({ id: s.taleComment.id });
+  await ownerAlert("💬 New comment on a story", [`On “${tg(t.title)}”`, `👤 ${tg(v.name)}`, `<i>${tg(words.slice(0, 280))}</i>`], `/stories/${t.slug}#comments`);
   if (t.userId !== v.id) await notify([t.userId], { kind: "tale_comment", title: `${v.name} commented on your story`, body: words.slice(0, 120), href: `/stories/${t.slug}#comments` });
   revalidatePath(`/stories/${t.slug}`);
   return { ok: true, id: c.id };
@@ -199,6 +208,12 @@ export const reportTale = guard(async (id: string, reason: string, note: string,
     .select({ n: sql<number>`count(distinct ${s.taleReport.userId})::int` })
     .from(s.taleReport)
     .where(and(eq(s.taleReport.taleId, id), eq(s.taleReport.status, "open"), commentId ? eq(s.taleReport.commentId, commentId) : sql`${s.taleReport.commentId} is null`));
+  await ownerAlert(commentId ? "🚩 A comment was reported" : "🚩 A story was reported", [
+    `On “${tg(t.title)}”`,
+    `Reason: <b>${tg(reason)}</b>`,
+    note ? `<i>${tg(text(note, 280))}</i>` : "",
+    `Reports so far: ${n}${Number(n) >= settings.reportThreshold ? " · auto-hidden until reviewed" : ""}`,
+  ], `/admin/stories/${id}`);
   if (Number(n) >= settings.reportThreshold) {
     if (commentId) await db.update(s.taleComment).set({ hidden: true }).where(eq(s.taleComment.id, commentId));
     else if (PUBLIC_STATUSES.includes(t.status) && !["picked", "production", "released"].includes(t.status)) await db.update(s.tale).set({ status: "hidden", hiddenFrom: t.status }).where(eq(s.tale.id, id));
@@ -273,6 +288,7 @@ export const respondToDeal = guard(async (dealId: string, accept: boolean, signe
   if (!accept) {
     await db.update(s.taleDeal).set({ status: "declined" }).where(eq(s.taleDeal.id, d.id));
     if (t?.status === "picked") await db.update(s.tale).set({ status: "published" }).where(eq(s.tale.id, t.id));
+    await ownerAlert("❌ A storyteller declined the deal", [`“${tg(t?.title ?? "")}”`], `/admin/stories/${d.taleId}`);
     await notify(admins, { kind: "tale_deal", title: "A storyteller declined an offer", body: t?.title ?? "", href: `/admin/stories/${d.taleId}` });
     return { ok: true };
   }
@@ -281,6 +297,7 @@ export const respondToDeal = guard(async (dealId: string, accept: boolean, signe
   await db.update(s.taleDeal).set({ status: "signed", signedName: name, signedAt: new Date() }).where(eq(s.taleDeal.id, d.id));
   await db.update(s.tale).set({ status: "production" }).where(eq(s.tale.id, d.taleId));
   if (d.optionCents > 0) await db.insert(s.taleEarning).values({ dealId: d.id, userId: v.id, kind: "option", amountCents: d.optionCents });
+  await ownerAlert("✍️ Story deal signed", [`“${tg(t?.title ?? "")}”`, `Signed by <b>${tg(name)}</b>`, `${d.sharePct}% revenue share${d.optionCents > 0 ? ` · option fee ${fmtMoney(d.optionCents)}` : ""}`], `/admin/stories/${d.taleId}`);
   await notify(admins, { kind: "tale_deal", title: `${name} signed the deal`, body: t?.title ?? "", href: `/admin/stories/${d.taleId}` });
   await sendEmail(v.email, "Your Flimza story deal is signed", `<p>Hi ${escapeHtml(v.name)},</p><p>Thank you for signing the Story Adaptation Agreement for <b>${escapeHtml(t?.title ?? "your story")}</b>. ${d.optionCents > 0 ? `Your option fee of ${money(d.optionCents)} is on its way, and you'll` : "You'll"} earn ${d.sharePct}% of the series' net revenue every month once it's out.</p><p>We'll keep you posted as the series is made. You can follow everything in your <a href="${env.appUrl}/u/me?tab=deals">profile</a>.</p><p>George<br>Flimza</p>`);
   revalidatePath("/u/me");

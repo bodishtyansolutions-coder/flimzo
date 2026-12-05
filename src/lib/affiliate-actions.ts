@@ -1,4 +1,5 @@
 "use server";
+import { ownerAlert, tg } from "./telegram";
 import { escapeHtml, tooMany } from "./rate-limit";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -101,6 +102,15 @@ export async function applyAffiliate(input: Application): Promise<R> {
     if (existing) await db.update(s.affiliate).set(row).where(eq(s.affiliate.id, existing.id));
     else await db.insert(s.affiliate).values({ id: uid("aff"), userId: v.id, ...row });
     const staff = await db.select({ id: s.user.id }).from(s.user).where(eq(s.user.role, "admin"));
+    await ownerAlert("🤝 New partner application", [
+      `👤 <b>${tg(displayName)}</b> · flimza.com/${tg(handle)}`,
+      `✉️ ${tg(v.email)}`,
+      row.country ? `📍 ${tg(row.country)}` : "",
+      `👥 Audience: ${tg(row.audience || "n/a")}${row.niche ? ` · ${tg(row.niche)}` : ""}`,
+      `🔗 ${Object.entries(socials).map(([k, u]) => `<a href="${tg(u)}">${k}</a>`).join(" · ")}`,
+      telegram !== "none" ? `✈️ Telegram: ${tg(row.telegram)}` : "",
+      `<i>${tg(pitch.slice(0, 400))}</i>`,
+    ], "/admin/affiliates/applications");
     await notify(staff.map((x) => x.id), { kind: "affiliate", title: `New partner application: ${displayName}`, body: `flimza.com/${handle}`, href: "/admin/affiliates/applications" });
     await sendEmail(v.email, "We got your Flimza partner application", `<p>Hi ${escapeHtml(displayName)},</p><p>Thanks for applying to the Flimza Partner Program. We review every application by hand and usually reply within 2 business days.</p><p>Your requested link: <b>flimza.com/${handle}</b></p><p>George<br>Flimza</p>`);
     revalidatePath("/partners/dashboard");

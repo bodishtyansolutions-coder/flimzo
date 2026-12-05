@@ -70,3 +70,13 @@ export function sourceLabel(src: { ref?: string; utm_source?: string; utm_medium
 }
 
 export const SRC_COOKIE = "flz_src";
+
+/** One owner alert: a bold headline, labelled lines, and an admin link. Never throws. */
+export async function ownerAlert(headline: string, lines: (string | false | null | undefined)[], path?: string) {
+  if (!telegramOn()) return;
+  const site = (process.env.NEXT_PUBLIC_APP_URL ?? "https://www.flimza.com").replace(/\/$/, "");
+  const body = [`<b>${tg(headline)}</b>`, "", ...lines.filter((l): l is string => typeof l === "string" && l !== ""), path ? `\n👉 <a href="${site}${path}">Open in admin</a>` : ""].join("\n");
+  await sendTelegram(body).catch(() => {});
+}
+
+export const money = (cents: number, cur = "usd") => new Intl.NumberFormat("en-US", { style: "currency", currency: cur.toUpperCase() }).format(cents / 100);

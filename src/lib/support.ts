@@ -1,6 +1,7 @@
 import "server-only";
 import { escapeHtml } from "./rate-limit";
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, desc, eq, gt } from "drizzle-orm";
+import { ownerAlert, tg } from "./telegram";
 import { getDb, schema as s } from "./db";
 import { env, COMPANY } from "./env";
 import { FAQ } from "./faq";
@@ -132,6 +133,8 @@ export async function requestHuman(conversationId: string) {
   const [c] = await db.select().from(s.conversation).where(eq(s.conversation.id, conversationId));
   if (!c || c.status === "waiting" || c.status === "open") return;
   await db.update(s.conversation).set({ status: "waiting", agentUnread: true, lastMessageAt: new Date() }).where(eq(s.conversation.id, conversationId));
+  const [last] = await db.select({ body: s.message.body }).from(s.message).where(and(eq(s.message.conversationId, conversationId), eq(s.message.sender, "user"))).orderBy(desc(s.message.id)).limit(1);
+  await ownerAlert("🙋 Someone wants a human in support chat", [`👤 ${tg(c.name || c.email || "Guest")}`, last ? `<i>${tg(last.body.slice(0, 300))}</i>` : ""], `/admin/support?id=${conversationId}`);
   await db.insert(s.message).values({ conversationId, sender: "system", body: "You're in the queue. Someone from the Flimza team will reply here shortly. We usually answer within a few minutes during business hours." });
 }
 
