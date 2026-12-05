@@ -25,11 +25,11 @@ function Label({ children, hint }: { children: React.ReactNode; hint?: string })
   );
 }
 
-export function ApplyForm({ name, email, suggested }: { name: string; email: string; suggested: string }) {
+export function ApplyForm({ name, email, contactEmail, suggested }: { name: string; email: string; contactEmail: string; suggested: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
-  const [f, setF] = useState({ displayName: name, handle: suggested, country: "", phone: "", whatsapp: "", telegram: "", audience: "", niche: "", pitch: "", payoutMethod: "paypal", payoutEmail: email, agree: false });
+  const [f, setF] = useState({ displayName: name, handle: suggested, country: "", contactEmail, phone: "", whatsapp: "", telegram: "", audience: "", niche: "", pitch: "", payoutMethod: "paypal", payoutEmail: email, agree: false });
   const [noWa, setNoWa] = useState(false);
   const [noTg, setNoTg] = useState(false);
   const [socials, setSocials] = useState<Record<string, string>>({});
@@ -71,6 +71,10 @@ export function ApplyForm({ name, email, suggested }: { name: string; email: str
             <input className={input} value={f.country} onChange={set("country")} placeholder="United States" maxLength={60} />
           </label>
         </div>
+        <label className="block">
+          <Label hint="Where we reply about your application">Contact email</Label>
+          <input type="email" autoComplete="email" className={input} value={f.contactEmail} onChange={set("contactEmail")} placeholder="you@example.com" required maxLength={120} />
+        </label>
         <label className="block">
           <Label hint="With country code">Phone number</Label>
           <input type="tel" autoComplete="tel" className={input} value={f.phone} onChange={set("phone")} placeholder="+1 505 555 0123" required maxLength={30} />

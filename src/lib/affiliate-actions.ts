@@ -45,6 +45,7 @@ export type Application = {
   pitch: string;
   payoutMethod: string;
   payoutEmail: string;
+  contactEmail: string;
   agree: boolean;
 };
 
@@ -58,6 +59,8 @@ export async function applyAffiliate(input: Application): Promise<R> {
     if (!input.agree) return { ok: false, error: "Please accept the partner terms." };
     const displayName = clean(input.displayName, 60);
     if (displayName.length < 2) return { ok: false, error: "Add the name your audience knows you by." };
+    const contactEmail = clean(input.contactEmail, 120).toLowerCase();
+    if (!emailOk(contactEmail)) return { ok: false, error: "Add an email where we can reach you." };
     const phone = clean(input.phone, 30);
     if (phone.replace(/\D/g, "").length < 7) return { ok: false, error: "Add a phone number with country code." };
     const whatsapp = input.whatsapp === "none" ? "none" : clean(input.whatsapp, 30);
@@ -84,7 +87,7 @@ export async function applyAffiliate(input: Application): Promise<R> {
       handle,
       status: "pending",
       displayName,
-      email: v.email,
+      email: contactEmail,
       country: clean(input.country, 60),
       phone,
       whatsapp,
@@ -104,7 +107,8 @@ export async function applyAffiliate(input: Application): Promise<R> {
     const staff = await db.select({ id: s.user.id }).from(s.user).where(eq(s.user.role, "admin"));
     await ownerAlert("🤝 New partner application", [
       `👤 <b>${tg(displayName)}</b> · flimza.com/${tg(handle)}`,
-      `✉️ ${tg(v.email)}`,
+      `✉️ ${tg(contactEmail)}${contactEmail !== v.email.toLowerCase() ? ` (account: ${tg(v.email)})` : ""}`,
+      `📞 ${tg(phone)}`,
       row.country ? `📍 ${tg(row.country)}` : "",
       `👥 Audience: ${tg(row.audience || "n/a")}${row.niche ? ` · ${tg(row.niche)}` : ""}`,
       `🔗 ${Object.entries(socials).map(([k, u]) => `<a href="${tg(u)}">${k}</a>`).join(" · ")}`,
@@ -112,7 +116,7 @@ export async function applyAffiliate(input: Application): Promise<R> {
       `<i>${tg(pitch.slice(0, 400))}</i>`,
     ], "/admin/affiliates/applications");
     await notify(staff.map((x) => x.id), { kind: "affiliate", title: `New partner application: ${displayName}`, body: `flimza.com/${handle}`, href: "/admin/affiliates/applications" });
-    await sendEmail(v.email, "We got your Flimza partner application", `<p>Hi ${escapeHtml(displayName)},</p><p>Thanks for applying to the Flimza Partner Program. We review every application by hand and usually reply within 2 business days.</p><p>Your requested link: <b>flimza.com/${handle}</b></p><p>George<br>Flimza</p>`);
+    await sendEmail(contactEmail, "We got your Flimza partner application", `<p>Hi ${escapeHtml(displayName)},</p><p>Thanks for applying to the Flimza Partner Program. We review every application by hand and usually reply within 2 business days.</p><p>Your requested link: <b>flimza.com/${handle}</b></p><p>George<br>Flimza</p>`);
     revalidatePath("/partners/dashboard");
     return { ok: true };
   } catch (e) {

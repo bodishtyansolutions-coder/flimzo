@@ -21,7 +21,7 @@ export default async function Apply() {
   return (
     <div className="px-page mx-auto max-w-3xl pb-24">
       <PageHero eyebrow="Partner Program · Application" title={<>Let&apos;s get you <span className="text-white/40">earning.</span></>} sub={`Earn ${settings.rate}% of every payment from the people you bring, for life. We reply within 2 business days.`} />
-      <ApplyForm name={mine?.displayName ?? v.name} email={mine?.payoutEmail || v.email} suggested={mine?.handle ?? (await suggestHandle(v.name))} />
+      <ApplyForm name={mine?.displayName ?? v.name} email={mine?.payoutEmail || v.email} contactEmail={mine?.email || v.email} suggested={mine?.handle ?? (await suggestHandle(v.name))} />
     </div>
   );
 }
