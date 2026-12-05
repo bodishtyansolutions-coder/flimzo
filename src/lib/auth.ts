@@ -133,6 +133,8 @@ export const auth = betterAuth({
           // partner program: tie the viewer to the partner whose page or link they came from
           const cookie = ctx?.headers?.get("cookie") ?? ctx?.request?.headers.get("cookie");
           await (await import("./affiliate")).attributeSignup(u.id, cookie).catch((e) => console.error("affiliate attribution", e));
+          // accounts created through a sign-in link are already confirmed and never pass afterEmailVerification
+          if (u.emailVerified) await welcomeEmail(u).catch((e) => console.error("welcome email", e));
         },
       },
     },
