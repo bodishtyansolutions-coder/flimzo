@@ -4,6 +4,9 @@ import { COMPANY } from "@/lib/env";
 import { getAffiliateSettings } from "@/lib/affiliate";
 import { money } from "@/lib/utils";
 
+// reads live settings from the database, so it is rendered on each visit, not at build time
+export const dynamic = "force-dynamic";
+
 export const metadata = { title: "Partner Program Terms" };
 
 export default async function PartnerTerms() {

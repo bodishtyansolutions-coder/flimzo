@@ -4,6 +4,9 @@ import { PageHero } from "@/components/page-hero";
 import { getDb, schema as s } from "@/lib/db";
 import { COMPANY } from "@/lib/env";
 
+// reads live settings from the database, so it is rendered on each visit, not at build time
+export const dynamic = "force-dynamic";
+
 export const metadata = { title: "About", description: "Flimzo makes vertical series for the screen in your hand." };
 
 const VALUES = [

@@ -3,7 +3,7 @@ import { listSeries } from "@/lib/catalog";
 import { env } from "@/lib/env";
 import { listTales } from "@/lib/tales";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = env.appUrl.replace(/\/$/, "");
