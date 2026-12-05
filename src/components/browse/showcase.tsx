@@ -21,7 +21,7 @@ export function Showcase({ slides }: { slides: CardItem[] }) {
     const t = setTimeout(() => go(1), DURATION);
     return () => clearTimeout(t);
   }, [go, paused, i, n]);
-  if (!n) return null;
+  if (!n) return <ShowcaseEmpty />;
 
   return (
     <section className="group/hero relative overflow-hidden pt-3" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
@@ -106,6 +106,30 @@ export function Showcase({ slides }: { slides: CardItem[] }) {
             )}
           </button>
         ))}
+      </div>
+    </section>
+  );
+}
+
+/** Shown before any series is published: a calm brand hero instead of an empty carousel. */
+function ShowcaseEmpty() {
+  return (
+    <section className="relative overflow-hidden pt-3">
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-[10%] h-[90%] w-[80vw] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(0,87,255,0.35),transparent)] blur-[90px]" />
+      <div className="relative mx-auto h-[min(118vw,560px)] w-[84vw] overflow-hidden rounded-[22px] bg-ink-3 sm:h-[clamp(300px,36vw,640px)] sm:w-[64vw] sm:rounded-[24px]">
+        <video src="/samples/clip-2.mp4" autoPlay muted loop playsInline aria-hidden className="absolute inset-0 size-full object-cover opacity-70" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-transparent to-transparent" />
+        <Bug className="absolute right-5 top-0 sm:right-7" />
+        <div className="absolute inset-x-5 bottom-5 sm:inset-x-9 sm:bottom-9">
+          <span className="tag">Premiering soon</span>
+          <h1 className="mt-3 max-w-[85%] text-balance text-[clamp(2.1rem,4.4vw,4.5rem)] font-semibold uppercase leading-[0.9] tracking-[-0.035em]">Series made for your phone</h1>
+          <p className="mt-3 max-w-lg text-[15px] leading-snug text-white/78">90-second episodes, every one ending on a cliffhanger. The first series are on their way.</p>
+          <div className="mt-5 flex gap-2">
+            <Link href="/stories/new" className="btn btn-brand flex-1 gap-2 px-6 sm:flex-none">Share your story</Link>
+            <Link href="/pricing" className="btn btn-glass px-5">See plans</Link>
+          </div>
+        </div>
       </div>
     </section>
   );

@@ -38,11 +38,16 @@ function Phone({ art }: { art: Art[] }) {
   return (
     <div className="relative mx-auto aspect-[9/19] w-[min(260px,70vw)] rounded-[44px] border border-white/15 bg-black p-2 shadow-[0_40px_120px_-30px_rgba(0,87,255,0.55)]">
       <div className="relative size-full overflow-hidden rounded-[36px]">
-        <div className="absolute inset-x-0 top-0 flex flex-col" style={{ animation: "scroll-up 38s linear infinite" }}>
-          {list.map((a, k) => (
-            <Poster key={`${a.slug}-${k}`} src={a.poster} title={a.title} accent={a.accent} showTitle={false} className="aspect-[9/16] w-full shrink-0" sizes="260px" />
-          ))}
-        </div>
+        {art.length > 0 ? (
+          <div className="absolute inset-x-0 top-0 flex flex-col" style={{ animation: "scroll-up 38s linear infinite" }}>
+            {list.map((a, k) => (
+              <Poster key={`${a.slug}-${k}`} src={a.poster} title={a.title} accent={a.accent} showTitle={false} className="aspect-[9/16] w-full shrink-0" sizes="260px" />
+            ))}
+          </div>
+        ) : (
+          // No series yet: a sample clip keeps the phone alive.
+          <video src="/samples/clip-1.mp4" autoPlay muted loop playsInline aria-hidden className="absolute inset-0 size-full object-cover" />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/40" />
         <div className="absolute left-1/2 top-2 h-5 w-20 -translate-x-1/2 rounded-full bg-black" />
         <div className="absolute right-3 top-1/2 flex -translate-y-1/2 flex-col items-center gap-4 text-white/90">
@@ -52,7 +57,7 @@ function Phone({ art }: { art: Art[] }) {
         </div>
         <div className="absolute inset-x-4 bottom-5">
           <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/60">Episode 7 · 1:32</p>
-          <p className="mt-1 text-sm font-semibold uppercase leading-tight">{art[0]?.title}</p>
+          <p className="mt-1 text-sm font-semibold uppercase leading-tight">{art[0]?.title ?? "Your next obsession"}</p>
           <div className="mt-3 h-[2px] rounded-full bg-white/20">
             <div className="h-full w-2/3 rounded-full bg-accent" />
           </div>
@@ -99,6 +104,12 @@ export function Story({ art, seriesCount, episodeCount }: { art: Art[]; seriesCo
 
         <motion.div {...reveal} transition={{ duration: 0.8, delay: 0.1, ease: [0.22, 1, 0.36, 1] }} className="hairline flex flex-col justify-between rounded-[24px] bg-[#070709] p-8 lg:col-span-3">
           <p className="eyebrow">04 · Library</p>
+          {seriesCount === 0 ? (
+            <div>
+              <p className="text-5xl font-semibold tracking-[-0.05em]">Weekly</p>
+              <p className="mt-3 max-w-xs text-white/56">New original series and episodes land every week.</p>
+            </div>
+          ) : (
           <div className="space-y-4">
             <div>
               <p className="text-5xl font-semibold tracking-[-0.05em]"><Count to={seriesCount} /></p>
@@ -109,6 +120,7 @@ export function Story({ art, seriesCount, episodeCount }: { art: Art[]; seriesCo
               <p className="mt-1 text-sm text-white/56">episodes, new ones every week</p>
             </div>
           </div>
+          )}
         </motion.div>
 
         <motion.div {...reveal} transition={{ duration: 0.8, delay: 0.18, ease: [0.22, 1, 0.36, 1] }} className="hairline flex flex-col justify-between rounded-[24px] bg-[#070709] p-8 lg:col-span-4">

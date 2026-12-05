@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Children, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
 import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,8 @@ export function Rail({ title, href, children, className }: { title: string; href
     update();
   }, []);
   const page = (d: number) => box.current?.scrollBy({ left: d * box.current.clientWidth * 0.82, behavior: "smooth" });
+  // An empty row is just a heading over nothing: leave it out.
+  if (!Children.toArray(children).length) return null;
   return (
     <motion.section initial={{ opacity: 0, y: 28, filter: "blur(8px)" }} whileInView={{ opacity: 1, y: 0, filter: "blur(0px)" }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }} className={cn("group/rail relative mt-9", className)}>
       <div className="px-page">
