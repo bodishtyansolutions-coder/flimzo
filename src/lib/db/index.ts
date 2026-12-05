@@ -37,7 +37,10 @@ function create(): DB {
     const local = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url);
     const client = postgres(url, {
       prepare: false, // required by Supabase's transaction pooler (port 6543)
-      max: Number(process.env.DB_POOL_MAX) || (process.env.VERCEL ? 1 : 5), // serverless: one connection per instance
+      max: Number(process.env.DB_POOL_MAX) || 5,
+      // Supabase's transaction pooler hands each query to whichever database connection is free, so queries
+      // must not be pipelined on one connection (that left statements half-sent and tables locked)
+      max_pipeline: 1,
       idle_timeout: 20,
       connect_timeout: 15,
       ssl: local || /sslmode=disable/.test(url) ? false : "require",

@@ -12,7 +12,7 @@ if (!url) {
   process.exit(0);
 }
 const local = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url);
-const sql = postgres(url, { max: 1, prepare: false, ssl: local || /sslmode=disable/.test(url) ? false : "require", onnotice: () => {} });
+const sql = postgres(url, { max: 1, max_pipeline: 1, prepare: false, ssl: local || /sslmode=disable/.test(url) ? false : "require", onnotice: () => {} });
 try {
   const started = Date.now();
   await migrate(drizzle(sql), { migrationsFolder: "drizzle" });
