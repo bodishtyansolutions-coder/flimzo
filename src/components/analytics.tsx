@@ -18,7 +18,9 @@ function startPosthog() {
   if (!KEY || started || optedOut()) return;
   posthog.init(KEY, {
     api_host: HOST,
-    capture_pageview: false,
+    defaults: "2026-08-30",
+    // PostHog records the first page and every App Router navigation itself
+    capture_pageview: "history_change",
     capture_pageleave: true,
     person_profiles: "identified_only",
     session_recording: { maskAllInputs: true },
@@ -39,7 +41,8 @@ function anonId() {
 /** Track an event to PostHog (if configured) and to Flimza's own analytics. */
 export function track(name: string, props: Record<string, unknown> = {}) {
   if (optedOut()) return;
-  if (KEY && started) posthog.capture(name, props);
+  // pageviews reach PostHog through capture_pageview; only Flimza's own analytics needs them here
+  if (KEY && started && name !== "$pageview") posthog.capture(name, props);
   const body = JSON.stringify({ name, props, path: location.pathname, anonId: anonId() });
   if (navigator.sendBeacon) navigator.sendBeacon("/api/events", new Blob([body], { type: "application/json" }));
   else fetch("/api/events", { method: "POST", body, keepalive: true, headers: { "content-type": "application/json" } });
