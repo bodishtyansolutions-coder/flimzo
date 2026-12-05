@@ -72,7 +72,7 @@ export function Feed({ items: initial, signedIn, autoplay = true }: { items: Ite
           <div className="absolute inset-0 opacity-50">
             <Poster src={it.poster} title="" accent={it.accent} showTitle={false} className="size-full scale-110 blur-3xl" sizes="100vw" />
           </div>
-          <div className="relative aspect-[9/16] h-full max-w-full overflow-hidden bg-black sm:h-[92dvh] sm:rounded-[20px] sm:border sm:border-white/10">
+          <div className="relative h-full w-full overflow-hidden bg-black sm:aspect-[9/16] sm:h-[92dvh] sm:w-auto sm:max-w-full sm:rounded-[20px] sm:border sm:border-white/10">
             <Poster src={it.poster} title="" accent={it.accent} showTitle={false} className="absolute inset-0" sizes="520px" priority={i < 2} />
             {autoplay && Math.abs(active - i) <= 1 && it.trailerUrl && <Clip src={it.trailerUrl} play={active === i} muted={muted} />}
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/50 to-transparent p-6 pb-28 pr-20 sm:pb-8">
