@@ -144,7 +144,7 @@ export function FinalCta() {
   return (
     <section className="px-page mt-28">
       <motion.div {...reveal} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }} className="hairline relative overflow-hidden rounded-[28px] bg-[#050507] px-6 py-20 text-center sm:px-12 sm:py-28">
-        <div aria-hidden className="pointer-events-none absolute left-1/2 top-full h-[520px] w-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(0,87,255,0.55),transparent)] blur-2xl" style={{ animation: "breathe 10s ease-in-out infinite" }} />
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-full h-[520px] w-[min(900px,140vw)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(0,87,255,0.55),transparent)] blur-2xl" style={{ animation: "breathe 10s ease-in-out infinite" }} />
         <div aria-hidden className="grid-bg absolute inset-0 [mask-image:radial-gradient(ellipse_at_50%_100%,black,transparent_65%)]" />
         <p className="eyebrow relative">Start tonight</p>
         <h2 className="relative mx-auto mt-5 max-w-3xl text-balance text-[clamp(2.25rem,5.5vw,4.75rem)] font-semibold leading-[0.95] tracking-[-0.05em]">Your next obsession is 90 seconds away.</h2>

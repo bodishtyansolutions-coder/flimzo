@@ -45,7 +45,7 @@ export default async function PartnerPage({ params }: { params: Promise<{ handle
 
   return (
     <div className="relative min-h-dvh overflow-hidden bg-black">
-      <div aria-hidden className="pointer-events-none absolute -top-40 right-[-10%] h-[620px] w-[620px] rounded-full bg-[radial-gradient(closest-side,rgba(0,87,255,0.32),transparent)]" />
+      <div aria-hidden className="pointer-events-none absolute -top-40 right-[-10%] h-[620px] w-[min(620px,100vw)] rounded-full bg-[radial-gradient(closest-side,rgba(0,87,255,0.32),transparent)]" />
       <header className="px-page relative z-10 flex h-[72px] items-center justify-between">
         <Link href="/" aria-label="Flimza home"><Wordmark /></Link>
         <div className="flex items-center gap-2">

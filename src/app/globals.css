@@ -51,9 +51,21 @@ html {
   background: var(--color-ink);
   -webkit-tap-highlight-color: transparent;
   scroll-behavior: smooth;
+  /* Nothing may push the page sideways on phones: glows, peeking slides and blurred lights stay inside the screen.
+     clip (not hidden) keeps the sticky header working. */
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+  max-width: 100%;
+}
+
+@supports not (overflow: clip) {
+  html { overflow-x: hidden; }
 }
 
 body {
+  overflow-x: clip;
+  max-width: 100%;
+  position: relative;
   background: var(--color-ink);
   color: #fff;
   font-feature-settings: "cv11", "ss01", "ss03";
