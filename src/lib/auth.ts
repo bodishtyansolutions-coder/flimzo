@@ -1,0 +1,123 @@
+import "server-only";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { nextCookies } from "better-auth/next-js";
+import { eq, sql } from "drizzle-orm";
+import { dbHandle, getDb, schema } from "./db";
+import { env } from "./env";
+import { sendEmail } from "./email";
+import { WELCOME_BONUS } from "./products";
+import { authRateLimitStorage, escapeHtml } from "./rate-limit";
+
+const prod = process.env.NODE_ENV === "production";
+const secret = process.env.BETTER_AUTH_SECRET;
+// never run a live site on the built-in development secret: anyone could forge logins with it
+if (prod && (!secret || secret.length < 32)) throw new Error("BETTER_AUTH_SECRET must be set (32+ random characters) in production.");
+const ipHeader = process.env.TRUSTED_IP_HEADER;
+
+function code() {
+  const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(7)), (b) => a[b % a.length]).join("");
+}
+
+export const auth = betterAuth({
+  appName: "Flimzo",
+  baseURL: env.appUrl,
+  secret: secret ?? "flimzo-local-dev-secret-change-me-0123456789",
+  trustedOrigins: [env.appUrl],
+  // stops password guessing and sign-up floods (Better Auth turns this off in development by default)
+  rateLimit: {
+    // on for live sites; locally only with AUTH_RATE_LIMIT=1 so testing logins isn't blocked
+    enabled: prod || process.env.AUTH_RATE_LIMIT === "1",
+    // shared across server instances when the site runs on Supabase / Postgres
+    customStorage: authRateLimitStorage,
+    window: 60,
+    max: 120,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 8 },
+      "/sign-up/email": { window: 3600, max: 10 },
+      "/request-password-reset": { window: 3600, max: 5 },
+      "/forget-password": { window: 3600, max: 5 },
+      "/reset-password": { window: 600, max: 10 },
+      "/change-password": { window: 600, max: 10 },
+      "/get-session": false,
+    },
+  },
+  advanced: {
+    useSecureCookies: prod,
+    ...(ipHeader ? { ipAddress: { ipAddressHeaders: [ipHeader] } } : {}),
+  },
+  database: drizzleAdapter(dbHandle(), {
+    provider: "pg",
+    schema: { user: schema.user, session: schema.session, account: schema.account, verification: schema.verification },
+  }),
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+    maxPasswordLength: 128,
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      await sendEmail(
+        user.email,
+        "Reset your Flimzo password",
+        `<p>Hi ${escapeHtml(user.name)},</p><p>Tap the link below to choose a new password. It expires in one hour.</p><p><a href="${url}">Reset password</a></p><p>If you didn't ask for this, you can ignore this email.</p>`,
+      );
+    },
+  },
+  socialProviders: {
+    ...(env.google
+      ? { google: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET! } }
+      : {}),
+    ...(env.apple
+      ? { apple: { clientId: process.env.APPLE_CLIENT_ID!, clientSecret: process.env.APPLE_CLIENT_SECRET! } }
+      : {}),
+  },
+  user: {
+    additionalFields: {
+      role: { type: "string", defaultValue: "viewer", input: false },
+      banned: { type: "boolean", defaultValue: false, input: false },
+      referralCode: { type: "string", required: false, input: false },
+      referredBy: { type: "string", required: false, input: false },
+    },
+  },
+  session: { expiresIn: 60 * 60 * 24 * 30, cookieCache: { enabled: true, maxAge: 60 } },
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (u) => {
+          const db = await getDb();
+          const email = u.email.toLowerCase();
+          let role = "viewer";
+          if (env.adminEmails.includes(email)) role = "admin";
+          else if (env.adminEmails.length === 0 && !prod) {
+            // development only: the first account becomes the owner. Live sites use ADMIN_EMAILS.
+            const [{ n }] = await db
+              .select({ n: sql<number>`count(*)::int` })
+              .from(schema.user)
+              .where(eq(schema.user.role, "admin"));
+            if (Number(n) === 0) role = "admin";
+          }
+          return { data: { ...u, role, referralCode: code() } };
+        },
+        after: async (u, ctx) => {
+          const db = await getDb();
+          await db.insert(schema.wallet).values({ userId: u.id, bonusCoins: WELCOME_BONUS }).onConflictDoNothing();
+          await db.insert(schema.coinTx).values({
+            userId: u.id,
+            amount: WELCOME_BONUS,
+            bucket: "bonus",
+            kind: "welcome",
+            note: "Welcome to Flimzo",
+          });
+          await db.insert(schema.event).values({ userId: u.id, name: "signed_up", props: {} });
+          // partner program: tie the viewer to the partner whose page or link they came from
+          const cookie = ctx?.headers?.get("cookie") ?? ctx?.request?.headers.get("cookie");
+          await (await import("./affiliate")).attributeSignup(u.id, cookie).catch((e) => console.error("affiliate attribution", e));
+        },
+      },
+    },
+  },
+  plugins: [nextCookies()],
+});
+
+export type Session = typeof auth.$Infer.Session;
