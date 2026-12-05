@@ -479,6 +479,8 @@ export const prefs = pgTable("user_prefs", {
   dataSaver: boolean("data_saver").notNull().default(false),
   emailNewEpisodes: boolean("email_new_episodes").notNull().default(true),
   emailOffers: boolean("email_offers").notNull().default(false),
+  // the founder's email series (welcome tips, offers, stories, partner invites); one-click unsubscribe turns it off
+  emailFounder: boolean("email_founder").notNull().default(true),
   avatar: text("avatar").notNull().default("blue"),
   language: text("language").notNull().default("en"),
   subtitleLanguage: text("subtitle_language").notNull().default("en"),
@@ -784,3 +786,14 @@ export const rateLimit = pgTable("rate_limit", {
   count: integer("count").notNull().default(0),
   resetAt: timestamp("reset_at").notNull(),
 });
+
+/** One row per campaign email a person received (key = track step), so each step goes out once. */
+export const campaignSend = pgTable(
+  "campaign_send",
+  {
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    sentAt: timestamp("sent_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] }), index("campaign_send_time_idx").on(t.userId, t.sentAt)],
+);

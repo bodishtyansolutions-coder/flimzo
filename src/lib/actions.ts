@@ -241,7 +241,7 @@ export async function markNotificationsRead(id?: number): Promise<R> {
 
 /* ───────────── Preferences ───────────── */
 
-const PREF_KEYS = ["autoplayNext", "autoplayPreviews", "subtitles", "dataSaver", "emailNewEpisodes", "emailOffers"] as const;
+const PREF_KEYS = ["autoplayNext", "autoplayPreviews", "subtitles", "dataSaver", "emailNewEpisodes", "emailOffers", "emailFounder"] as const;
 const AVATARS = ["blue", "violet", "green", "amber", "rose", "cyan", "white"];
 
 export async function savePref(key: (typeof PREF_KEYS)[number] | "avatar", value: boolean | string): Promise<R> {

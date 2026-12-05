@@ -1,4 +1,4 @@
-import "server-only";
+// server code only: used by API routes and the proxy
 
 /**
  * Owner alerts in a Telegram group. Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID; without them nothing is sent.

@@ -15,6 +15,7 @@ export default async function Settings() {
       dataSaver={p.dataSaver}
       emailNewEpisodes={p.emailNewEpisodes}
       emailOffers={p.emailOffers}
+      emailFounder={p.emailFounder}
       language={p.language}
       subtitleLanguage={p.subtitleLanguage}
       maturityLimit={p.maturityLimit}

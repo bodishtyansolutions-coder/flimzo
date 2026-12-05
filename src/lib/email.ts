@@ -4,7 +4,7 @@ import { env } from "./env";
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Flimza's email frame: dark, simple, readable in every mail app (tables + inline styles only). */
-export function layout(body: string, opts: { preheader?: string } = {}) {
+export function layout(body: string, opts: { preheader?: string; unsubscribeUrl?: string } = {}) {
   const site = env.appUrl.replace(/\/$/, "");
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>Flimza</title></head>
 <body style="margin:0;padding:0;background:#000;color:#e9e9ee;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
@@ -15,7 +15,7 @@ ${opts.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacit
 <tr><td style="background:#0b0b0e;border:1px solid #1d1d22;border-radius:20px;padding:36px 32px;font-size:15px;line-height:1.6;color:#d6d6dc;">${body}</td></tr>
 <tr><td style="padding:24px 4px 0;font-size:12px;line-height:1.6;color:#6b6b74;">
 CarrieX Labs LLC · 1012 Marquez Place, Ste. 106-B, Santa Fe, NM 87505, United States<br>
-<a href="${site}/help" style="color:#6b6b74;">Help center</a> · <a href="${site}/privacy" style="color:#6b6b74;">Privacy</a> · <a href="${site}/account/settings" style="color:#6b6b74;">Email settings</a>
+${opts.unsubscribeUrl ? `You're getting this because you have a Flimza account. <a href="${opts.unsubscribeUrl}" style="color:#6b6b74;">Unsubscribe from these emails</a><br>` : ""}<a href="${site}/help" style="color:#6b6b74;">Help center</a> · <a href="${site}/privacy" style="color:#6b6b74;">Privacy</a> · <a href="${site}/account/settings" style="color:#6b6b74;">Email settings</a>
 </td></tr></table></td></tr></table></body></html>`;
 }
 
@@ -45,7 +45,7 @@ const toText = (html: string) =>
 /** Who an email comes from: "system" = no-reply (codes and links), "personal" = George, "support" = the support desk. */
 export type Sender = "system" | "personal" | "support";
 
-export async function sendEmail(to: string, subject: string, html: string, opts: { preheader?: string; replyTo?: string; sender?: Sender } = {}) {
+export async function sendEmail(to: string, subject: string, html: string, opts: { preheader?: string; replyTo?: string; sender?: Sender; unsubscribeUrl?: string } = {}) {
   const sender = opts.sender ?? "personal";
   const from = sender === "system" ? env.emailFrom : sender === "support" ? env.emailFromSupport : env.emailFromPersonal;
   const replyTo = opts.replyTo ?? (sender === "system" ? env.emailReplyTo : undefined);
@@ -53,11 +53,11 @@ export async function sendEmail(to: string, subject: string, html: string, opts:
   if (!env.resendKey) {
     if (process.env.NODE_ENV === "production") console.warn("[flimza:email] RESEND_API_KEY is not set: email not sent", { to: to.replace(/(.).+@/, "$1***@"), subject });
     else console.log(`\n[flimza:email] From: ${from}\nTo: ${to}\nSubject: ${subject}\n${toText(html)}\n`);
-    return { ok: false as const, skipped: true };
+    return { ok: false as const, skipped: true, error: "RESEND_API_KEY is not set" };
   }
   const { Resend } = await import("resend");
   const resend = new Resend(env.resendKey);
-  const { error } = await resend.emails.send({ from, to, subject, html: full, text: toText(html), ...(replyTo ? { replyTo } : {}) });
+  const { error } = await resend.emails.send({ from, to, subject, html: full, text: toText(html) + (opts.unsubscribeUrl ? `\n\n--\nUnsubscribe: ${opts.unsubscribeUrl}\nCarrieX Labs LLC, 1012 Marquez Place, Ste. 106-B, Santa Fe, NM 87505, United States` : ""), ...(replyTo ? { replyTo } : {}), ...(opts.unsubscribeUrl ? { headers: { "List-Unsubscribe": `<${opts.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}) });
   if (error) {
     console.error("[flimza:email] send failed", error.name, error.message);
     return { ok: false as const, error: error.message };

@@ -13,6 +13,7 @@ export const DEFAULT_PREFS = {
   dataSaver: false,
   emailNewEpisodes: true,
   emailOffers: false,
+  emailFounder: true,
   avatar: "blue",
   language: "en",
   subtitleLanguage: "en",

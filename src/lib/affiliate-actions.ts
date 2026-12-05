@@ -243,7 +243,7 @@ export const recordPayout = wrap(async (affiliateId: string, reference: string):
   await db.update(s.affiliateCommission).set({ status: "paid", payoutId }).where(inArray(s.affiliateCommission.id, due.map((c) => c.id)));
   const pretty = `$${(amountCents / 100).toFixed(2)}`;
   await notify([a.userId], { kind: "affiliate", title: `You were paid ${pretty}`, body: `Sent to your ${a.payoutMethod === "wise" ? "Wise" : a.payoutMethod === "paypal" ? "PayPal" : "payout"} account`, href: "/partners/dashboard" });
-  await sendEmail(a.email, `Flimza partner payout: ${pretty}`, `<p>Hi ${escapeHtml(a.displayName)},</p><p>We just sent <b>${pretty}</b> to ${escapeHtml(a.payoutEmail)}.${reference ? ` Reference: ${escapeHtml(clean(reference, 120))}.` : ""}</p><p>Thanks for sharing Flimza.</p>`);
+  await sendEmail(a.email, `Flimza partner payout: ${pretty}`, `<p>Hi ${escapeHtml(a.displayName)},</p><p>We just sent <b>${pretty}</b> to ${escapeHtml(a.payoutEmail)}.${reference ? ` Reference: ${escapeHtml(clean(reference, 120))}.` : ""}</p><p>Thanks for sharing Flimza.</p>`, { sender: "system" });
   return { ok: true, amountCents };
 });
 

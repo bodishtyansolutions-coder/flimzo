@@ -7,6 +7,7 @@ import { getDb, schema as s } from "@/lib/db";
 import { getWallet } from "@/lib/wallet";
 import { freeMonthOffer } from "@/lib/affiliate";
 import { limit } from "@/lib/rate-limit";
+import { hasCampaignOffer, OFFER_PCT } from "@/lib/campaign";
 
 export async function POST(req: Request) {
   const v = await getViewer();
@@ -20,6 +21,8 @@ export async function POST(req: Request) {
   const success = `${env.appUrl}${safeBack ?? (p.kind === "coins" ? "/wallet" : "/account")}${safeBack?.includes("?") ? "&" : "?"}paid=1`;
 
   const trial = p.id === "pass_month" ? await freeMonthOffer(v.id) : null;
+  // founder email offer: a discount on the first month of the monthly Pass
+  const campaignOffer = !trial && p.id === "pass_month" && (await hasCampaignOffer(v.id));
 
   if (!stripe) {
     if (process.env.NODE_ENV === "production" && process.env.ALLOW_TEST_CHECKOUT !== "1") return Response.json({ error: "Payments are not open yet." }, { status: 503 });
@@ -59,7 +62,7 @@ export async function POST(req: Request) {
           subscription_data: { metadata: { userId: v.id, productId: p.id }, ...(trial ? { trial_period_days: trial.days } : {}) },
           ...(trial ? { payment_method_collection: "always" as const } : {}),
           line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: p.priceCents, recurring: { interval: p.interval }, product_data: { name: `Flimza Pass (${p.name})` } } }],
-          ...(trial ? {} : p.introCents ? { discounts: [{ coupon: await introCoupon(p.id, p.priceCents - p.introCents) }] } : { allow_promotion_codes: true }),
+          ...(trial ? {} : campaignOffer ? { discounts: [{ coupon: await campaignCoupon() }] } : p.introCents ? { discounts: [{ coupon: await introCoupon(p.id, p.priceCents - p.introCents) }] } : { allow_promotion_codes: true }),
           success_url: success,
           cancel_url: `${env.appUrl}/pricing`,
         });
@@ -72,6 +75,16 @@ async function introCoupon(productId: string, amountOff: number) {
     await stripe!.coupons.retrieve(id);
   } catch {
     await stripe!.coupons.create({ id, amount_off: amountOff, currency: "usd", duration: "once", name: "First week offer" });
+  }
+  return id;
+}
+
+async function campaignCoupon() {
+  const id = `flimza_founder_${OFFER_PCT}`;
+  try {
+    await stripe!.coupons.retrieve(id);
+  } catch {
+    await stripe!.coupons.create({ id, percent_off: OFFER_PCT, duration: "once", name: `First month ${OFFER_PCT}% off` });
   }
   return id;
 }

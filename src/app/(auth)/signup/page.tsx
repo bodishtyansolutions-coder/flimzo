@@ -45,7 +45,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<{
         </Suspense>
       </div>
       <p className="mt-6 text-xs leading-relaxed text-white/40">
-        By creating an account you agree to the <Link href="/terms" className="underline underline-offset-2">Terms</Link> and <Link href="/privacy" className="underline underline-offset-2">Privacy Policy</Link>.
+        By creating an account you agree to the <Link href="/terms" className="underline underline-offset-2">Terms</Link> and <Link href="/privacy" className="underline underline-offset-2">Privacy Policy</Link>. Our founder will send you a few emails; unsubscribe anytime.
       </p>
       <p className="mt-6 text-[14px] text-white/45">
         Already have an account? <Link href="/login" className="font-medium text-white underline-offset-4 hover:underline">Sign in</Link>
