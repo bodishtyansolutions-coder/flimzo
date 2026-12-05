@@ -1,12 +1,14 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { getViewer } from "@/lib/session";
+import { env } from "@/lib/env";
 import { device, place, sendTelegram, tg } from "@/lib/telegram";
 
 /** Admin only: sends one sample visitor alert and one sample sign-up alert, and reports what Telegram answered. */
 export async function GET() {
   const v = await getViewer();
-  if (!v || v.role !== "admin") return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  if (!v) return NextResponse.redirect(new URL("/login?next=/api/admin/telegram-test", env.appUrl));
+  if (v.role !== "admin") return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   const h = await headers();
   const where = tg(place(h));
   const dev = tg(device(h.get("user-agent") ?? ""));
