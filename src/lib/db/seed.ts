@@ -244,6 +244,7 @@ const EP_TITLES = [
 
 export async function seed(db: DB) {
   await seedStatus(db);
+  await seedStories(db).catch((e) => console.error("seed stories", e));
   const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(s.series);
   if (Number(count) > 0) return seedStudio(db);
   // a live database starts empty: the sample catalog only goes in locally, or when SEED_DEMO=1 asks for it
@@ -313,4 +314,48 @@ async function seedStudio(db: DB) {
   if (!picks.length) return;
   await db.insert(s.collection).values({ id: "col_staff_picks", title: "Staff picks", placement: "both", position: 1 });
   await db.insert(s.collectionItem).values(picks.map((p, i) => ({ collectionId: "col_staff_picks", seriesId: p.id, position: i })));
+}
+
+/**
+ * 25 original stories from the house "Flimza Writers' Room" account, so the Stories page isn't empty at launch.
+ * Added once (content_log 'seed_stories_added'); delete them in one go with: delete from tale where id like 'tale_seed_%'.
+ */
+async function seedStories(db: DB) {
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(s.contentLog).where(sql`${s.contentLog.action} = 'seed_stories_added'`);
+  if (Number(n) > 0) return;
+  await db.insert(s.contentLog).values({ action: "seed_stories_added", detail: "25 Writers' Room stories (tale_seed_*)" });
+  const stories = (await import("./seed-stories.json")).default as { title: string; hook: string; body: string; themes: string[] }[];
+  const uid = "usr_seed_writers";
+  await db.insert(s.user).values({ id: uid, name: "Flimza Writers' Room", email: "writers@flimza.com", emailVerified: true, role: "viewer" }).onConflictDoNothing();
+  await db.insert(s.profile).values({ userId: uid, handle: "flimza", bio: "Original stories from the Flimza writers' room, inspired by the kind of moments our members share." }).onConflictDoNothing();
+  const warn: Record<string, string[]> = { "The Interview Was a Trap": ["Crime"], "The Night Shift Nurse": ["Crime", "Addiction"], "My Landlord's Second Key": ["Crime"] };
+  const start = Date.now() - 3 * 3600_000;
+  await db
+    .insert(s.tale)
+    .values(
+      stories.map((x, i) => {
+        const at = new Date(start - i * 20 * 3600_000);
+        return {
+          id: `tale_seed_${String(i + 1).padStart(2, "0")}`,
+          userId: uid,
+          slug: x.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+          title: x.title,
+          hook: x.hook,
+          body: x.body,
+          themes: x.themes,
+          warnings: warn[x.title] ?? [],
+          penName: "Flimza Writers' Room",
+          status: "published",
+          featured: [0, 5, 11].includes(i),
+          agreementVersion: "seed",
+          agreedAt: at,
+          reviewedBy: "seed",
+          reviewedAt: at,
+          publishedAt: at,
+          createdAt: at,
+          updatedAt: at,
+        };
+      }),
+    )
+    .onConflictDoNothing();
 }
