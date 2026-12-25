@@ -35,6 +35,27 @@ waiting → sending → rendering → checking → done, or needs you / failed.
 
 After each clip, five frames are compared with the locked faces. Under the needed match, the shot is made again until its tries run out, then it waits for you with the closest take.
 
+## Writing team
+
+Four roles work on an episode (`src/lib/room.ts`). A writer drafts it. A twist checker, a continuity checker and a tough critic read it separately, so they cannot agree with each other out of politeness. The writer then rewrites, twice at most, until all three give an 8. The best version is kept, which is not always the last. A script you already have stays until you accept the new one, and you can go back.
+
+The continuity checker also writes down what each episode establishes, and later episodes are written against those facts. Episodes therefore run one after another, in order. Every answer is booked at the most it can cost, then corrected to what it did cost.
+
+## Load finished scripts
+
+"Load scripts" on a season takes one or more JSON files and shows what will happen before anything changes:
+
+```
+{"season": 1,
+ "characters": [{"name": "Elena Petrescu", "was": "Ilinca Petrescu", "role": "", "look": "", "voice": ""}],
+ "locations": [{"name": "", "look": "", "lighting": ""}],
+ "episodes": [{"number": 1, "title": "", "hook": "", "outline": "", "cliffhanger": "", "cast": ["Elena Petrescu"],
+   "scenes": [{"title": "", "location": "", "time": "Night",
+     "lines": [{"kind": "camera", "text": ""}, {"kind": "dialogue", "text": "", "character": "Elena Petrescu"}]}]}]}
+```
+
+`kind` is camera, lighting, performance, action or dialogue. `was` renames somebody the studio already has. Names it does not know are added. Limits are in `src/lib/script-file.ts`.
+
 ## Shots that match
 
 With "Match earlier shots" on, each shot of a scene also gets one or two pictures of earlier shots: the same camera position first, then the same people. It keeps the room, clothes and positions, while faces still come only from the locked pictures. A shot waits for the ones it needs, and passes over a shot that failed or needs you. H3 models charge for these pictures, and the price on the scene includes them.

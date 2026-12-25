@@ -18,6 +18,8 @@ import * as finish from "./finish";
 import * as library from "./library";
 import { clampSeconds, getModel, MODELS, PROVIDERS } from "./models";
 import { cutScene } from "./prompt";
+import * as room from "./room";
+import { importFile } from "./import";
 import { checkPassword, hashPassword, sameText } from "./secret";
 import { getLimits, saveLimits } from "./settings";
 
@@ -142,7 +144,15 @@ export const addScene = async (episodeId: string) =>
   });
 export const saveScene = async (sid: string, v: z.infer<typeof sceneFields>) => act(async () => void (await (await getDb()).update(schema.scene).set(sceneFields.parse(v)).where(eq(schema.scene.id, id.parse(sid)))));
 export const deleteScene = async (sid: string) => act(async () => void (await (await getDb()).delete(schema.scene).where(eq(schema.scene.id, id.parse(sid)))));
-export const writeScenes = async (episodeId: string) => act(() => assistant.writeScenes(id.parse(episodeId)));
+
+// ── Writing team ───────────────────────────────────────────
+const episodeIds = z.array(id).min(1).max(200);
+export const startTeam = async (ids: string[], mode: "improve" | "read") => act(async () => void (await room.start(episodeIds.parse(ids), z.enum(["improve", "read"]).parse(mode))));
+export const stopTeam = async (ids: string[]) => act(() => room.stop(episodeIds.parse(ids)));
+export const swapVersion = async (ids: string[]) => act(async () => { for (const e of episodeIds.parse(ids)) await room.swap(e); });
+export const readSeason = async (seasonId: string) => act(() => room.readSeason(id.parse(seasonId)));
+export const importScripts = async (seriesId: string, files: string, replace: boolean) =>
+  act(async () => ({ message: await importFile(id.parse(seriesId), z.string().max(15_000_000).parse(files), z.boolean().parse(replace)) }));
 
 // ── Characters and locations ───────────────────────────────
 const assetFields = z.object({ name: text(80).min(1), role: text(300), look: text(2000), lighting: text(600), voice: text(300) });

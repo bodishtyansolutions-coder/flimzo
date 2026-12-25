@@ -28,11 +28,14 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
   const sent = scenes.length
     ? await db.select({ sceneId: schema.batch.sceneId, n: sql<number>`count(*)::int`, done: sql<number>`(count(*) filter (where ${schema.shot.status} = 'done'))::int` }).from(schema.shot).innerJoin(schema.batch, eq(schema.batch.id, schema.shot.batchId)).where(and(inArray(schema.batch.sceneId, scenes.map((s) => s.id)))).groupBy(schema.batch.sceneId)
     : [];
+  const [review] = await db.select().from(schema.review).where(eq(schema.review.episodeId, episode.id));
   return (
     <PresetsProvider value={await getPresets()}>
       <Link href={`/series/${series.id}?season=${season.number}`} className="text-soft hover:text-white">← {series.title}, season {season.number}</Link>
       <EpisodeEditor
         key={episode.id}
+        review={review ? { state: review.state, mode: review.mode, step: review.step, round: review.round, busy: Boolean(review.lockedUntil), note: review.note, first: review.first, best: review.best, using: review.using, back: Boolean(review.before) } : null}
+        swappedAt={review?.swappedAt?.getTime() ?? 0}
         look={series.direction}
         episode={{ ...episode, cast: cast.map((c) => c.assetId) }}
         back={`/series/${series.id}?season=${season.number}`}

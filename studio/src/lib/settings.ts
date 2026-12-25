@@ -51,3 +51,8 @@ export async function book(entry: { provider: string; kind: string; usd: number;
 export async function unbook(id: string) {
   await (await getDb()).delete(schema.spend).where(eq(schema.spend.id, id));
 }
+
+/** Replaces a booked amount with what the job really cost. */
+export async function settle(id: string, usd: number) {
+  await (await getDb()).update(schema.spend).set({ usd }).where(eq(schema.spend.id, id));
+}

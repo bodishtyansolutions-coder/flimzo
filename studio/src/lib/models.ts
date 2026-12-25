@@ -44,7 +44,7 @@ export const PROVIDERS: { id: Exclude<ProviderId, "practice">; name: string; use
   { id: "meta", name: "Meta Model API", use: "Muse Video 2, and pictures of characters and locations", when: "now", page: "https://dev.meta.ai" },
   { id: "minimax", name: "MiniMax", use: "H3 video, for cheaper shots", when: "now", page: "https://platform.minimax.io" },
   { id: "openrouter", name: "OpenRouter", use: "HappyWan video", when: "now", page: "https://openrouter.ai/settings/keys" },
-  { id: "deepseek", name: "DeepSeek", use: "Planning episodes and writing scenes", when: "now", page: "https://platform.deepseek.com" },
+  { id: "deepseek", name: "DeepSeek", use: "The writing team, episode plans and subtitle translations", when: "now", page: "https://platform.deepseek.com" },
   { id: "runpod", name: "RunPod", use: "Rented graphics cards", when: "later", page: "https://console.runpod.io" },
   { id: "wavespeed", name: "WaveSpeed", use: "Sharpening finished episodes to 1080p", when: "later", page: "https://wavespeed.ai" },
   { id: "google", name: "Google Gemini", use: "Music", when: "later", page: "https://aistudio.google.com" },

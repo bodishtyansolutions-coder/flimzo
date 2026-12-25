@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
       "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs",
     ],
   },
+  // a whole season of scripts goes over in one piece
+  experimental: { serverActions: { bodySizeLimit: "16mb" } },
   turbopack: {
     root: path.join(__dirname),
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },

@@ -60,6 +60,7 @@ export const season = studio.table(
     summary: text("summary").notNull().default(""),
     twist: text("twist").notNull().default(""),
     planned: integer("planned").notNull().default(60),
+    reading: jsonb("reading").$type<Reading & { at: string }>(), // what the writing team says about the whole plan
   },
   (t) => [uniqueIndex("season_number_idx").on(t.seriesId, t.number)],
 );
@@ -140,6 +141,35 @@ export const scene = studio.table(
 );
 
 /** A group of shots sent to production together: a scene, a model test, or a free shot from Create. */
+/** One reader's opinion. `scene` is the episode number when a whole season was read. */
+export type ReadingNote = { scene: number | null; problem: string; fix: string; must: boolean };
+export type Reading = { score: number; verdict: string; notes: ReadingNote[]; facts?: string[] };
+export type Reader = "twist" | "continuity" | "critic";
+export type Readings = Partial<Record<Reader, Reading>>;
+/** Everything the writing team or an import can change in an episode. */
+export type Version = { title: string; hook: string; outline: string; cliffhanger: string; scenes: { title: string; locationId: string | null; time: string; lines: ScriptLine[] }[] };
+
+/** The writing team's work on one episode. */
+export const review = studio.table("review", {
+  episodeId: text("episode_id").primaryKey().references(() => episode.id, { onDelete: "cascade" }),
+  state: text("state").$type<"working" | "done" | "failed" | "stopped">().notNull(),
+  mode: text("mode").$type<"improve" | "read">().notNull(),
+  step: text("step").$type<"write" | "read">().notNull(),
+  round: integer("round").notNull().default(1), // how many versions exist
+  draft: jsonb("draft").$type<Version>(), // the version being worked on
+  readings: jsonb("readings").$type<Readings>().notNull().default({}), // what the readers said about it so far
+  first: jsonb("first").$type<Readings>(), // about the script the team was given
+  best: jsonb("best").$type<{ version: Version; readings: Readings; round: number }>(),
+  using: text("using").$type<"first" | "best">().notNull().default("first"), // which of the two the episode has now
+  before: jsonb("before").$type<Version>(), // the replaced version, to go back to
+  swappedAt: at("swapped_at"),
+  tries: integer("tries").notNull().default(0),
+  note: text("note").notNull().default(""),
+  queuedAt: at("queued_at").notNull().defaultNow(),
+  nextAt: at("next_at").notNull().defaultNow(),
+  lockedUntil: at("locked_until"),
+});
+
 export const batch = studio.table("batch", {
   id: text("id").primaryKey(),
   kind: text("kind").$type<"scene" | "test" | "free">().notNull(),

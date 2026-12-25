@@ -4,7 +4,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { addScene, deleteEpisode, deleteScene, produceScene, saveEpisode, saveScene, writeScenes } from "@/lib/actions";
+import { addScene, deleteEpisode, deleteScene, produceScene, saveEpisode, saveScene } from "@/lib/actions";
 import type { LineKind, ScriptLine } from "@/lib/db/schema";
 import { mergeDirection, TEMPOS, type Direction } from "@/lib/direction";
 import { getModel, MODELS, priceOf } from "@/lib/models";
@@ -12,6 +12,7 @@ import { cutScene, earlierShots, pictureCount, roomForEarlier } from "@/lib/prom
 import { checkScript } from "@/lib/script-check";
 import { usd } from "@/lib/format";
 import { LookBar } from "./look";
+import { EpisodeTeam, type Review } from "./team";
 import { Field, Note, Sure, useAct } from "./ui";
 
 type Look = { id: string; name: string; type: "character" | "location"; locked: boolean; kinds: string[] };
@@ -27,7 +28,7 @@ const KINDS: { id: LineKind; label: string; tone: string; mark: string; hint: st
 ];
 const TIMES = ["Dawn", "Morning", "Day", "Dusk", "Night"];
 
-export function EpisodeEditor({ episode, scenes, assets, connected, paidOn, back, look }: { look: Direction; episode: Episode; scenes: Scene[]; assets: Look[]; connected: string[]; paidOn: boolean; back: string }) {
+export function EpisodeEditor({ episode, scenes, assets, connected, paidOn, back, look, review, swappedAt }: { review: Review | null; swappedAt: number; look: Direction; episode: Episode; scenes: Scene[]; assets: Look[]; connected: string[]; paidOn: boolean; back: string }) {
   const { busy, run, note } = useAct();
   const router = useRouter();
   const people = assets.filter((a) => a.type === "character");
@@ -46,7 +47,9 @@ export function EpisodeEditor({ episode, scenes, assets, connected, paidOn, back
         <h1 className="text-2xl font-semibold tracking-tight"><span className="num text-mute">{episode.number}.</span> {episode.title}</h1>
         <div className="ml-auto flex items-center gap-2"><Link href={`/episodes/${episode.id}/edit`} className={clsx("btn", filmed > 0 && "btn-main")}><Scissors size={16} aria-hidden /> Edit the episode</Link><Sure disabled={busy} onSure={() => run(() => deleteEpisode(episode.id), () => router.push(back))}>Delete episode</Sure></div>
       </header>
-      <details className="panel mt-4 p-4" open={!scenes.length}><summary className="font-semibold">Outline and cast</summary><Outline episode={episode} people={people} /></details>
+      <details className="panel mt-4 p-4" open={!scenes.length}><summary className="font-semibold">Outline and cast</summary><Outline key={swappedAt} episode={episode} people={people} /></details>
+
+      <EpisodeTeam episodeId={episode.id} review={review} written={scenes.length > 0} connected={connected.includes("deepseek")} paidOn={paidOn} names={Object.fromEntries(assets.map((a) => [a.id, a.name]))} />
 
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
         <h2 className="text-lg font-semibold">Script</h2>
@@ -59,11 +62,10 @@ export function EpisodeEditor({ episode, scenes, assets, connected, paidOn, back
           <ul className="mt-3 space-y-1.5">{notes.map((n, i) => <li key={i} className="flex gap-3"><span className={clsx("num w-16 shrink-0", n.level === "fix" ? "text-bad" : "text-mute")}>{n.scene ? `Scene ${n.scene}` : "Episode"}</span><span className="text-soft">{n.text}</span></li>)}</ul>
         </details>
       )}
-      {scenes.map((s) => <SceneEditor key={s.id} look={look} scene={s} assets={assets} connected={connected} paidOn={paidOn} />)}
+      {scenes.map((s) => <SceneEditor key={`${s.id}-${swappedAt}`} look={look} scene={s} assets={assets} connected={connected} paidOn={paidOn} />)}
       {!scenes.length && <p className="panel mt-3 px-5 py-10 text-center text-soft">No scenes yet.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button className="btn" disabled={busy} onClick={() => run(() => addScene(episode.id))}><Plus size={16} aria-hidden /> Scene</button>
-        {!scenes.length && connected.includes("deepseek") && <button className="btn" disabled={busy} onClick={() => run(() => writeScenes(episode.id))}>{busy ? "Writing, up to 2 minutes" : "Write a first draft from the outline"}</button>}
         <Note note={note} />
       </div>
     </div>

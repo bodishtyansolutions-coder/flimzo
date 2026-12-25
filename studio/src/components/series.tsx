@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { addEpisode, addSeason, createSeries, planEpisodes, saveSeason, saveSeries } from "@/lib/actions";
 import type { Direction } from "@/lib/direction";
+import type { Reading } from "@/lib/db/schema";
+import type { Have } from "@/lib/script-file";
 import { LookBar } from "./look";
+import { ImportScripts, Score, SeasonTeam, type Brief } from "./team";
 import { Field, Note, useAct } from "./ui";
 
 export function NewSeries() {
@@ -24,11 +27,11 @@ export function NewSeries() {
 }
 
 type Series = { id: string; title: string; motto: string; logline: string; story: string; style: string; rules: string; direction: Direction };
-type Season = { id: string; number: number; title: string; tagline: string; summary: string; twist: string; planned: number };
-type Episode = { id: string; number: number; title: string; hook: string; outline: string; cliffhanger: string; cast: string[]; scenes: number };
+type Season = { id: string; number: number; title: string; tagline: string; summary: string; twist: string; planned: number; reading: (Reading & { at: string }) | null };
+type Episode = { id: string; number: number; title: string; hook: string; outline: string; cliffhanger: string; cast: string[]; scenes: number; review: Brief | null };
 type Look = { id: string; name: string; type: "character" | "location" };
 
-export function SeriesPlan({ series, seasons, season, episodes, assets, canWrite }: { series: Series; seasons: Season[]; season: Season | null; episodes: Episode[]; assets: Look[]; canWrite: boolean }) {
+export function SeriesPlan({ series, seasons, season, episodes, assets, canWrite, paidOn, have }: { series: Series; seasons: Season[]; season: Season | null; episodes: Episode[]; assets: Look[]; canWrite: boolean; paidOn: boolean; have: Have }) {
   const router = useRouter();
   const { busy, run, note } = useAct();
   const people = assets.filter((a) => a.type === "character");
@@ -51,20 +54,21 @@ export function SeriesPlan({ series, seasons, season, episodes, assets, canWrite
           <details className="panel p-4"><summary><span className="font-semibold">{season.title}</span>{season.tagline && <span className="text-mute"> {season.tagline}</span>}</summary><SeasonForm key={season.id} season={season} /></details>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <h2 className="font-semibold">Episodes <span className="num ml-1 font-normal text-mute">{episodes.length} of {season.planned} planned</span></h2>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <ImportScripts seriesId={series.id} season={season.number} have={have}>
               <Note note={note} />
-              {canWrite && <button className="btn" disabled={busy} onClick={() => run(() => planEpisodes(season.id, 5))}>{busy ? "Writing, up to 2 minutes" : "Write the next 5"}</button>}
+              {canWrite && <button className="btn" disabled={busy} onClick={() => run(() => planEpisodes(season.id, 5))}>{busy ? "Writing, a few minutes" : "Write the next 5"}</button>}
               <button className="btn btn-main" disabled={busy} onClick={() => run(() => addEpisode(season.id), (r) => router.push(`/episodes/${r.id}`))}><Plus size={16} aria-hidden /> Episode</button>
-            </div>
+            </ImportScripts>
           </div>
           {!canWrite && <p className="mt-1 text-[0.8125rem] text-mute">Connect DeepSeek to have episodes drafted from the season story.</p>}
+          {episodes.length > 0 && <SeasonTeam key={`${season.id}-${episodes.length}`} seasonId={season.id} episodes={episodes} reading={season.reading} connected={canWrite} paidOn={paidOn} />}
           {!episodes.length ? <p className="panel mt-3 px-5 py-10 text-center text-soft">No episodes yet. Add the first one.</p> : (
             <>
               <ol className="mt-3 grid gap-3 lg:grid-cols-2">
                 {episodes.map((e) => (
                   <li key={e.id}><Link href={`/episodes/${e.id}`} className="panel flex h-full gap-4 p-4 transition-colors hover:border-white/25">
                     <span className="num w-7 shrink-0 text-2xl font-semibold leading-tight text-white/45">{e.number}</span>
-                    <span className="min-w-0 flex-1"><span className="flex justify-between gap-3"><span className="truncate font-semibold">{e.title}</span><span className="num shrink-0 text-mute">{e.scenes ? `${e.scenes} ${e.scenes === 1 ? "scene" : "scenes"}` : "No script"}</span></span>
+                    <span className="min-w-0 flex-1"><span className="flex justify-between gap-3"><span className="truncate font-semibold">{e.title}</span><span className="num flex shrink-0 gap-2 text-mute">{e.review?.state === "working" ? "In work" : <Score value={e.review?.score ?? null} />}{e.scenes ? `${e.scenes} ${e.scenes === 1 ? "scene" : "scenes"}` : "No script"}</span></span>
                       <span className="mt-1 line-clamp-3 text-soft">{e.outline || e.hook || "No outline yet"}</span>{e.cliffhanger && <span className="mt-1.5 line-clamp-2 text-mute">Ends on: {e.cliffhanger}</span>}</span>
                   </Link></li>
                 ))}
