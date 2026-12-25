@@ -134,3 +134,30 @@ test("a shot waits while its character is not locked", async () => {
   assert.equal(s.status, "waiting");
   assert.match(s.note, /^Lock /);
 });
+
+test("HappyWan is sent, followed and downloaded, and the key only goes to OpenRouter", async () => {
+  await m.settings.saveLimits({ paidOn: true, dayUsd: 10, tries: 1, faceMin: 0.45 });
+  await m.connections.saveKey("openrouter", "test-key-openrouter");
+  const clip = await (await import("../src/lib/video")).practiceClip(null, 2, false);
+  const sent: Record<string, unknown>[] = [];
+  let link = "https://elsewhere.example/clip.mp4";
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    assert.ok(url.startsWith("https://openrouter.ai/"), url);
+    if (init?.method === "POST") {
+      sent.push(JSON.parse(String(init.body)));
+      return Response.json({ id: "job1", status: "pending" }, { status: 202 });
+    }
+    if (url.endsWith("/videos/job1")) return Response.json({ id: "job1", status: "completed", unsigned_urls: [link] });
+    return new Response(new Uint8Array(clip));
+  };
+  const id = await addShot("happywan", { maxTries: 1 });
+  assert.equal((await step(id)).status, "rendering");
+  const { model, duration, resolution, aspect_ratio } = sent[0];
+  assert.deepEqual({ model, duration, resolution, aspect_ratio }, { model: "alibaba/happywan", duration: 4, resolution: "720p", aspect_ratio: "9:16" });
+  assert.equal((await step(id)).status, "rendering"); // a link to another site is not followed
+  link = "https://openrouter.ai/api/v1/videos/job1/content?index=0";
+  const s = await step(id);
+  assert.equal(s.status, "done", s.note);
+  assert.equal(sent.length, 1);
+});

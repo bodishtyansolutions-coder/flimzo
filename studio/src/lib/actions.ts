@@ -10,7 +10,7 @@ import * as connections from "./connections";
 import { getDb, newId, schema } from "./db";
 import type { ScriptLine } from "./db/schema";
 import { references } from "./engine";
-import { clampSeconds, getModel, PROVIDERS } from "./models";
+import { clampSeconds, getModel, MODELS, PROVIDERS } from "./models";
 import { cutScene } from "./prompt";
 import { checkPassword, hashPassword, sameText } from "./secret";
 import { getLimits, saveLimits } from "./settings";
@@ -188,7 +188,7 @@ export const produceScene = async (sceneId: string, modelId: string) =>
     return { id: batchId, message: `${shots.length} ${shots.length === 1 ? "shot" : "shots"} sent to production` };
   });
 
-const test = z.object({ prompt: text(4000).min(5), seconds: z.number().int().min(1).max(30), ratio: z.enum(["9:16", "16:9", "1:1"]), models: z.array(z.string()).min(1).max(5), assetIds: z.array(id).max(6) });
+const test = z.object({ prompt: text(4000).min(5), seconds: z.number().int().min(1).max(30), ratio: z.enum(["9:16", "16:9", "1:1"]), models: z.array(z.string()).min(1).max(MODELS.length), assetIds: z.array(id).max(6) });
 /** The same shot on several models, one try each, to compare them fairly. */
 export const startTest = async (v: z.infer<typeof test>) =>
   act(async () => {

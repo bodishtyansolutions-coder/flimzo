@@ -39,6 +39,12 @@ function probe(provider: ProviderId, key: string): Probe {
     case "minimax":
       // an unknown task: a valid key gets "invalid task", a wrong one gets 401
       return { url: "https://api.minimax.io/v2/query/video_generation/0", init: bearer(key) };
+    case "openrouter":
+      return {
+        url: "https://openrouter.ai/api/v1/key",
+        init: bearer(key),
+        read: (b) => (typeof pick(b, "data", "limit_remaining") === "number" ? `Left on this key: $${(pick(b, "data", "limit_remaining") as number).toFixed(2)}` : ""),
+      };
     case "deepseek":
       return {
         url: "https://api.deepseek.com/user/balance",

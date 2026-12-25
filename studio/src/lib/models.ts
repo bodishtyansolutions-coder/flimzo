@@ -1,5 +1,5 @@
 /** The video models the studio can use. To add a new one, add a line here (and a provider if the company is new). */
-export type ProviderId = "deepseek" | "meta" | "minimax" | "wavespeed" | "google" | "runpod" | "fish" | "practice";
+export type ProviderId = "deepseek" | "meta" | "minimax" | "wavespeed" | "google" | "runpod" | "fish" | "openrouter" | "practice";
 
 export type VideoModel = {
   id: string;
@@ -22,6 +22,8 @@ export const MODELS: VideoModel[] = [
   { id: "h3-lite", name: "MiniMax H3 Lite", provider: "minimax", apiModel: "MiniMax-H3-Lite", resolution: "768P", usdPerSecond: 0.04, usdPerPicture: 0.02, minSeconds: 4, maxSeconds: 15, maxPictures: 9, maxVoices: 3, about: "Cheapest, for simple shots. Can miss details." },
   { id: "h3-highspeed", name: "MiniMax H3 Highspeed", provider: "minimax", apiModel: "MiniMax-H3-Highspeed", resolution: "768P", usdPerSecond: 0.06, usdPerPicture: 0.03, minSeconds: 4, maxSeconds: 15, maxPictures: 9, maxVoices: 3, about: "Balance of price and quality, with speech." },
   { id: "h3", name: "MiniMax H3", provider: "minimax", apiModel: "MiniMax-H3", resolution: "768P", usdPerSecond: 0.08, usdPerPicture: 0.04, minSeconds: 4, maxSeconds: 15, maxPictures: 9, maxVoices: 3, about: "The full H3, for important shots." },
+  { id: "happywan", name: "HappyWan", provider: "openrouter", apiModel: "alibaba/happywan", resolution: "720p", usdPerSecond: 0.1, usdPerPicture: 0, minSeconds: 2, maxSeconds: 45, maxPictures: 12, maxVoices: 0, about: "Newest from Alibaba. Long shots up to 45 seconds, with sound." },
+  { id: "happywan-draft", name: "HappyWan draft", provider: "openrouter", apiModel: "alibaba/happywan", resolution: "480p", usdPerSecond: 0.05, usdPerPicture: 0, minSeconds: 2, maxSeconds: 45, maxPictures: 12, maxVoices: 0, about: "The same model in a smaller picture, at half the price." },
 ];
 
 export const PICTURE_USD = 0.01; // Muse Image 2, per picture
@@ -41,6 +43,7 @@ export const priceOf = (m: VideoModel, seconds: number, pictures: number) =>
 export const PROVIDERS: { id: Exclude<ProviderId, "practice">; name: string; use: string; when: "now" | "later"; page: string }[] = [
   { id: "meta", name: "Meta Model API", use: "Muse Video 2, and pictures of characters and locations", when: "now", page: "https://dev.meta.ai" },
   { id: "minimax", name: "MiniMax", use: "H3 video, for cheaper shots", when: "now", page: "https://platform.minimax.io" },
+  { id: "openrouter", name: "OpenRouter", use: "HappyWan video", when: "now", page: "https://openrouter.ai/settings/keys" },
   { id: "deepseek", name: "DeepSeek", use: "Planning episodes and writing scenes", when: "now", page: "https://platform.deepseek.com" },
   { id: "runpod", name: "RunPod", use: "Rented graphics cards", when: "later", page: "https://console.runpod.io" },
   { id: "wavespeed", name: "WaveSpeed", use: "Sharpening finished episodes to 1080p", when: "later", page: "https://wavespeed.ai" },

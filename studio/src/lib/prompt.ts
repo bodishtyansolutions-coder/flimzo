@@ -32,7 +32,7 @@ export const pictureCount = (looks: { id: string; type: "character" | "location"
 export function writePrompt(shot: string, style: string, refs: Reference[], m: VideoModel) {
   const pictures = choosePictures(refs, m.maxPictures);
   const voices: { refId: string; fileKey: string }[] = [];
-  const tag = (kind: "Image" | "Audio", n: number) => (m.provider === "meta" ? `@${kind}${n}` : `reference ${kind.toLowerCase()} ${n}`);
+  const tag = (kind: "Image" | "Audio", n: number) => (m.provider === "meta" ? `@${kind}${n}` : m.provider === "openrouter" ? `${kind} ${n}` : `reference ${kind.toLowerCase()} ${n}`);
   const lines = refs.map((r) => {
     const nums = pictures.flatMap((p, i) => (p.refId === r.id ? [tag("Image", i + 1)] : []));
     const shown = nums.length ? ` in ${nums.join(", ")}` : "";

@@ -125,6 +125,43 @@ const minimax: Adapter = {
   },
 };
 
+const OPENROUTER = "https://openrouter.ai/api/v1";
+/** One key for many companies' models. Most of them ignore voice samples here, so only pictures are sent. */
+const openrouter: Adapter = {
+  async start(m, job) {
+    const { key, pictures } = await ready(async () => ({ key: await needKey("openrouter"), pictures: await links(job.pictures) }));
+    const data = await call(`${OPENROUTER}/videos`, key, {
+      model: m.apiModel,
+      prompt: job.prompt,
+      duration: job.seconds,
+      resolution: m.resolution,
+      aspect_ratio: job.ratio,
+      generate_audio: true,
+      ...(pictures.length ? { input_references: pictures.map((url) => ({ type: "image_url", image_url: { url } })) } : {}),
+    });
+    const id = str(get(data, "id"));
+    if (!id) throw new Error("The service did not return a job number");
+    return id;
+  },
+  async check(_m, id) {
+    const key = await needKey("openrouter");
+    const data = await call(`${OPENROUTER}/videos/${encodeURIComponent(id)}`, key);
+    const status = str(get(data, "status"));
+    if (status === "completed") {
+      const url = str(get(data, "unsigned_urls", 0));
+      // the key only ever goes to OpenRouter itself
+      if (!url.startsWith("https://openrouter.ai/")) throw new Error("The finished clip has no download link");
+      return { state: "done", video: await download(url, key) };
+    }
+    if (["failed", "cancelled", "expired"].includes(status)) {
+      const said = str(get(data, "error")) || str(get(data, "error", "message"));
+      const blocked = /policy|moderation|inappropriate|sensitive|inspection/i.test(said);
+      return { state: "failed", message: blocked ? "Blocked by the model's content rules" : said || "The service could not make this clip", retry: !blocked };
+    }
+    return { state: "running", progress: null };
+  },
+};
+
 /** Behaves like a real service, with visible progress, but costs nothing. */
 const practice: Adapter = {
   async start() {
@@ -141,6 +178,7 @@ const practice: Adapter = {
 export function adapterFor(m: VideoModel): Adapter {
   if (m.provider === "meta") return meta;
   if (m.provider === "minimax") return minimax;
+  if (m.provider === "openrouter") return openrouter;
   if (m.provider === "practice") return practice;
   throw new Error("This model has no connection yet");
 }
