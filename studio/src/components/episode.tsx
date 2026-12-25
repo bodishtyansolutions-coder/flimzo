@@ -8,7 +8,7 @@ import { addScene, deleteEpisode, deleteScene, produceScene, saveEpisode, saveSc
 import type { LineKind, ScriptLine } from "@/lib/db/schema";
 import { mergeDirection, TEMPOS, type Direction } from "@/lib/direction";
 import { getModel, MODELS, priceOf } from "@/lib/models";
-import { cutScene, pictureCount } from "@/lib/prompt";
+import { cutScene, earlierShots, pictureCount, roomForEarlier } from "@/lib/prompt";
 import { checkScript } from "@/lib/script-check";
 import { usd } from "@/lib/format";
 import { LookBar } from "./look";
@@ -90,6 +90,7 @@ function SceneEditor({ scene, assets, connected, paidOn, look }: { look: Directi
   const usable = MODELS.filter((m) => m.provider === "practice" || connected.includes(m.provider));
   const keys = useRef(scene.lines.length);
   const [v, setV] = useState({ title: scene.title, locationId: scene.locationId, time: scene.time, direction: scene.direction, lines: scene.lines.map((l, i) => ({ ...l, key: i })) });
+  const [remember, setRemember] = useState(true);
   const [modelId, setModel] = useState(usable.at(1)?.id ?? "practice");
   const [saved, setSaved] = useState<"saved" | "saving" | string>("saved");
   const version = useRef(0);
@@ -120,7 +121,12 @@ function SceneEditor({ scene, assets, connected, paidOn, look }: { look: Directi
   const shots = cutScene(v.lines, people, model, v.time, TEMPOS.find((t) => t.id === mergeDirection(look, v.direction).tempo)?.cap);
   const inScene = assets.filter((a) => a.id === v.locationId || shots.some((s) => s.characterIds.includes(a.id)));
   const open = inScene.filter((a) => !a.locked);
-  const total = shots.reduce((n, s) => n + priceOf(model, s.seconds, pictureCount(assets.filter((a) => a.id === v.locationId || s.characterIds.includes(a.id)), model.maxPictures)), 0);
+  const plan = shots.map((s, i) => ({ number: i + 1, prompt: s.prompt, assetIds: [...s.characterIds, ...(v.locationId ? [v.locationId] : [])] }));
+  const total = shots.reduce((n, s, i) => {
+    const looks = assets.filter((a) => plan[i].assetIds.includes(a.id));
+    const matched = remember ? Math.min(earlierShots(plan, plan[i]).length, roomForEarlier(model.maxPictures, 0, looks.length)) : 0;
+    return n + priceOf(model, s.seconds, matched + pictureCount(looks, model.maxPictures - matched));
+  }, 0);
   const seconds = shots.reduce((n, s) => n + s.seconds, 0);
 
   return (
@@ -162,10 +168,11 @@ function SceneEditor({ scene, assets, connected, paidOn, look }: { look: Directi
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line p-3 sm:px-5">
         <p className="num text-soft">{shots.length} {shots.length === 1 ? "shot" : "shots"}, {seconds} s, <span className="font-semibold text-white">{model.usdPerSecond ? `about ${usd(total)}` : "free"}</span></p>
         <select aria-label="Model" className="field w-auto" value={modelId} onChange={(e) => setModel(e.target.value)}>{usable.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+        {shots.length > 1 && <label className="flex h-10 cursor-pointer items-center gap-2 text-soft" title="Each shot sees pictures of the earlier ones, so the room, clothes and positions stay the same. Shots are made one after another."><input type="checkbox" className="size-4 accent-white" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Match earlier shots</label>}
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <Note note={note} />
           {scene.sent && <Link href="/" className="text-soft underline underline-offset-2">Sent before: {scene.sent.done} of {scene.sent.shots} shots done</Link>}
-          <button className="btn btn-main" disabled={busy || !shots.length || open.length > 0} onClick={() => run(async () => { const r = await saveScene(scene.id, clean()); return r.ok ? produceScene(scene.id, modelId) : r; })}><FilmSlate size={16} weight="fill" aria-hidden /> {scene.sent ? "Send again" : "Send to production"}</button>
+          <button className="btn btn-main" disabled={busy || !shots.length || open.length > 0} onClick={() => run(async () => { const r = await saveScene(scene.id, clean()); return r.ok ? produceScene(scene.id, modelId, remember) : r; })}><FilmSlate size={16} weight="fill" aria-hidden /> {scene.sent ? "Send again" : "Send to production"}</button>
         </div>
         {open.length > 0 && <p className="w-full text-[0.8125rem] text-warn">Lock first: {open.map((a, i) => <span key={a.id}>{i > 0 && ", "}<Link href={`/assets/${a.id}`} className="underline underline-offset-2">{a.name}</Link></span>)}</p>}
         {total > 0 && !paidOn && <p className="w-full text-[0.8125rem] text-warn">Paid services are off, so the shots will wait. <Link href="/costs" className="underline underline-offset-2">Open Costs</Link></p>}

@@ -35,6 +35,10 @@ waiting → sending → rendering → checking → done, or needs you / failed.
 
 After each clip, five frames are compared with the locked faces. Under the needed match, the shot is made again until its tries run out, then it waits for you with the closest take.
 
+## Shots that match
+
+With "Match earlier shots" on, each shot of a scene also gets one or two pictures of earlier shots: the same camera position first, then the same people. It keeps the room, clothes and positions, while faces still come only from the locked pictures. A shot waits for the ones it needs, and passes over a shot that failed or needs you. H3 models charge for these pictures, and the price on the scene includes them.
+
 ## Edit an episode
 
 "Edit the episode" on the script page puts the newest finished shots of every scene in order, with subtitles from the dialogue. Trim by dragging the edges, split, reorder, dissolve, add music, then press "Make the episode". ffmpeg builds one 1080p file at 24 frames a second, sets the loudness to -14 LUFS, lowers music under speech, matches colours inside a scene, and checks the result for black, frozen and silent parts. The edit is `src/lib/cut.ts` (shared, no server code), the rendering `src/lib/finish.ts`. The XML download opens in DaVinci Resolve and Premiere Pro and points to the clips on this computer.

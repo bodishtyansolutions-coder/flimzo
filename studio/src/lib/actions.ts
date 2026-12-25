@@ -170,7 +170,7 @@ async function mustBeLocked(ids: string[]) {
 }
 
 /** Cuts a saved scene into shots and sends them to production. */
-export const produceScene = async (sceneId: string, modelId: string) =>
+export const produceScene = async (sceneId: string, modelId: string, remember: boolean) =>
   act(async () => {
     const db = await getDb();
     const [row] = await db
@@ -193,7 +193,7 @@ export const produceScene = async (sceneId: string, modelId: string) =>
     const batchId = newId("bat");
     await db.transaction(async (tx) => {
       await tx.insert(schema.batch).values({ id: batchId, kind: "scene", sceneId, title: `S${row.season.number} E${row.episode.number}, scene ${row.scene.number}` });
-      await tx.insert(schema.shot).values(shots.map((s, i) => ({ id: newId("shot"), batchId, number: i + 1, prompt: s.prompt, direction, seriesId: row.season.seriesId, seconds: s.seconds, model: m.id, maxTries: tries, assetIds: [...s.characterIds, ...(row.scene.locationId ? [row.scene.locationId] : [])] })));
+      await tx.insert(schema.shot).values(shots.map((s, i) => ({ id: newId("shot"), batchId, number: i + 1, prompt: s.prompt, direction, seriesId: row.season.seriesId, seconds: s.seconds, model: m.id, maxTries: tries, remember: z.boolean().parse(remember), assetIds: [...s.characterIds, ...(row.scene.locationId ? [row.scene.locationId] : [])] })));
     });
     return { id: batchId, message: `${shots.length} ${shots.length === 1 ? "shot" : "shots"} sent to production` };
   });

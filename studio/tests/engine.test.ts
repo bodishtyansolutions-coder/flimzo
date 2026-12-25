@@ -215,3 +215,23 @@ test("a suggested look can only use options the studio knows", async () => {
   const d = await chooseLook("He waits in the dark.", "");
   assert.deepEqual([d.genre, d.lens, d.palette?.name, d.lighting?.name], ["noir", undefined, "Candle hall", "Moon through the room"]);
 });
+
+test("a shot waits for the earlier one it has to match, and passes over a failed one", async () => {
+  const { getDb, schema } = m.db;
+  const db = await getDb();
+  await db.insert(schema.batch).values({ id: "bat_match", kind: "scene", title: "s" });
+  const rows = [1, 2, 3].map((number) => ({ id: `shot_m${number}`, batchId: "bat_match", number, prompt: "Camera: Wide\nRain on the glass.", model: "practice", seconds: 2, remember: true }));
+  await db.insert(schema.shot).values(rows);
+  const second = await step("shot_m2");
+  assert.equal(second.status, "waiting");
+  assert.match(second.note, /Waits for shot 1/);
+  for (let i = 0; i < 40 && (await get("shot_m1")).status !== "done"; i++) { await step("shot_m1"); await new Promise((r) => setTimeout(r, 60)); }
+  await step("shot_m2");
+  const sent = await get("shot_m2");
+  const [one] = await db.select().from(schema.take).where(eq(schema.take.id, (await get("shot_m1")).takeId!));
+  assert.deepEqual(sent.earlier, [{ shot: 1, fileKey: one.posterKey, sameCamera: true }]);
+  await db.update(schema.shot).set({ status: "failed" }).where(eq(schema.shot.id, "shot_m2"));
+  await step("shot_m3");
+  assert.deepEqual((await get("shot_m3")).earlier.map((e) => e.shot), [1]);
+  await park("shot_m3");
+});

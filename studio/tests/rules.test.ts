@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { colorName, directionLines, FEELINGS, LIGHTINGS, lightWords, LIST_KEYS, mergeDirection, MOVES, optionsOf, PALETTES } from "../src/lib/direction";
 import { directionShape } from "../src/lib/direction-schema";
 import { getModel, priceOf } from "../src/lib/models";
-import { choosePictures, cutScene, namedIn, pictureCount, writePrompt, type Reference } from "../src/lib/prompt";
+import { choosePictures, cutScene, earlierShots, namedIn, pictureCount, writePrompt, type Reference } from "../src/lib/prompt";
 import { scorePeople, type Face } from "../src/lib/faces";
 import { checkScript } from "../src/lib/script-check";
 import { checkPassword, hashPassword, seal, unseal } from "../src/lib/secret";
@@ -147,4 +147,24 @@ test("the script check finds long lines, missing speakers and slow openings", ()
   for (const r of [/nobody assigned/, /Long sentence \(19 words\)/, /opens on scenery/, /No hook/, /No location/, /only about 40 s/]) assert.match(text, r);
   assert.doesNotMatch(text, /cliffhanger/);
   assert.deepEqual(checkScript({ hook: "x", cliffhanger: "y" }, [{ number: 1, locationId: "l", lines: [line("dialogue", "I bought you.", "a")] }], [Array.from({ length: 10 }, () => ({ seconds: 7 }))]), []);
+});
+
+test("a shot matches the same camera position first, then the missing person", () => {
+  const s = (number: number, camera: string, ...assetIds: string[]) => ({ number, prompt: `Camera: ${camera}\nHe waits.`, assetIds: [...assetIds, "room"] });
+  const scene = [s(1, "Wide", "vlad", "ilinca"), s(2, "Close on Vlad", "vlad"), s(3, "Close on Ilinca", "ilinca"), s(4, "close on vlad", "vlad", "ilinca"), s(5, "Window")];
+  const numbers = (n: number) => earlierShots(scene, scene[n - 1]).map((e) => `${e.shot}${e.sameCamera ? " same" : ""}`);
+  assert.deepEqual([1, 2, 3, 4, 5].map(numbers), [[], ["1"], ["1", "2"], ["2 same", "3"], ["4"]]);
+  // never two matches without a camera line
+  assert.equal(earlierShots([{ number: 1, prompt: "He waits.", assetIds: [] }], { number: 2, prompt: "He sits.", assetIds: [] })[0].sameCamera, false);
+});
+
+test("earlier shots come after the locked pictures and never replace one", () => {
+  const vlad: Reference = { id: "v", type: "character", name: "Vlad", look: "", lighting: "", voice: "", voiceKey: null, images: ["Front", "Side", "Full body"].map((kind) => ({ kind, fileKey: kind })) };
+  const earlier = [{ shot: 1, fileKey: "one", sameCamera: true }, { shot: 2, fileKey: "two", sameCamera: false }];
+  const full = writePrompt("Vlad waits.", "", [vlad], muse, { earlier });
+  assert.deepEqual(full.pictures, ["Front", "Side", "Full body", "one", "two"]);
+  assert.match(full.prompt, /@Image4 is a moment from earlier in this scene, from the same camera position/);
+  assert.match(full.prompt, /@Image5 is a moment[^\n]*Take faces only from the pictures of the people/);
+  assert.deepEqual(writePrompt("Vlad waits.", "", [vlad], { ...muse, maxPictures: 2 }, { earlier }).pictures, ["Front", "one"]);
+  assert.deepEqual(writePrompt("Vlad waits.", "", [vlad], { ...muse, maxPictures: 1 }, { earlier }).pictures, ["Front"]);
 });

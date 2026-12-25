@@ -188,6 +188,7 @@ export function ShotSheet({ s, faceMin, onClose, ask }: { s: LiveShot; faceMin: 
           </div>
           <div><StateMark s={s} />{s.note && <p className="mt-1 text-soft">{s.note}</p>}</div>
           <p className="num text-soft">{s.model}, {s.seconds} s. Try {s.tries} of {s.maxTries}. {s.usd > 0 ? `${usd(s.usd)} so far.` : "Free so far."}</p>
+          {s.matches.length > 0 && <p className="text-soft"><span className="label !mb-0.5">Matched to</span>{s.matches.map((n) => `Shot ${n}`).join(", ")}</p>}
           {s.look.length > 0 && <p className="text-soft"><span className="label !mb-0.5">Look</span>{s.look.join(", ")}</p>}
           {s.faces.length > 0 && (
             <div>

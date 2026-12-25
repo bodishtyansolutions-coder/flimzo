@@ -1,4 +1,4 @@
-import type { ScriptLine, ShotPicture } from "./db/schema";
+import type { Earlier, ScriptLine, ShotPicture } from "./db/schema";
 import { directionLines, FEELINGS, LEVELS, pick, type Direction } from "./direction";
 import { clampSeconds, type VideoModel } from "./models";
 
@@ -29,6 +29,27 @@ export function choosePictures(refs: Reference[], max: number) {
 export const pictureCount = (looks: { id: string; type: "character" | "location"; kinds: string[] }[], max: number) =>
   choosePictures(looks.map((l) => ({ ...l, name: "", look: "", lighting: "", voice: "", voiceKey: null, images: l.kinds.map((kind) => ({ kind, fileKey: "" })) })), max).length;
 
+/** How many earlier shots fit: the model's limit, after your own pictures and one picture of everybody. */
+export const roomForEarlier = (max: number, added: number, refs: number) => Math.min(2, Math.max(0, max - added - refs));
+
+type Before = { number: number; prompt: string; assetIds: string[] };
+/**
+ * Which earlier shots of a scene a new one should match: the latest from the same camera position, or else the latest
+ * with the most of the same people; then the latest one showing somebody the first does not, or the shot right before.
+ * The order of preference follows ViMax (MIT, see THIRD_PARTY.md).
+ */
+export function earlierShots(shots: Before[], now: Before): { shot: number; sameCamera: boolean }[] {
+  const camera = (p: string) => p.match(/^Camera: (.+)$/m)?.[1].trim().toLowerCase() ?? "";
+  const before = shots.filter((s) => s.number < now.number).sort((a, b) => b.number - a.number);
+  if (!before.length) return [];
+  const shared = (s: Before) => s.assetIds.filter((a) => now.assetIds.includes(a)).length;
+  const same = (s: Before) => camera(now.prompt) !== "" && camera(s.prompt) === camera(now.prompt);
+  const first = before.find((s) => same(s) && shared(s) >= Math.min(1, now.assetIds.length)) ?? before.reduce((best, s) => (shared(s) > shared(best) ? s : best));
+  const missing = now.assetIds.filter((a) => !first.assetIds.includes(a));
+  const second = before.find((s) => s !== first && s.assetIds.some((a) => missing.includes(a))) ?? (before[0] !== first ? before[0] : undefined);
+  return [first, ...(second ? [second] : [])].map((s) => ({ shot: s.number, sameCamera: same(s) }));
+}
+
 const USES: Record<ShotPicture["use"], (tag: string, name: string) => string> = {
   start: (t) => `${t} is the exact first frame. Start from it and continue the movement naturally.`,
   look: (t) => `Take the light, colour and mood from ${t}, not its people or objects.`,
@@ -38,12 +59,15 @@ const USES: Record<ShotPicture["use"], (tag: string, name: string) => string> = 
 };
 
 /** The full text sent to the model: the shot, the director's choices, then who and where, tied to their pictures. */
-export function writePrompt(text: string, style: string, refs: Reference[], m: VideoModel, more: { direction?: Direction; pictures?: ShotPicture[]; still?: boolean } = {}) {
+export function writePrompt(text: string, style: string, refs: Reference[], m: VideoModel, more: { direction?: Direction; pictures?: ShotPicture[]; earlier?: Earlier[]; still?: boolean } = {}) {
   const d = more.direction ?? {};
   const shot = text.trim().replace(/@(?=\p{L})/gu, ""); // "@Vlad" is only how a name is typed
   // pictures added by hand always go in; characters and places share the rest
   const added = (more.pictures ?? []).slice(0, m.maxPictures);
-  const pictures = [...added.map((p) => ({ refId: "", fileKey: p.fileKey })), ...choosePictures(refs, m.maxPictures - added.length)];
+  const earlier = (more.earlier ?? []).slice(0, roomForEarlier(m.maxPictures, added.length, refs.length));
+  const pictures = [...added.map((p) => ({ refId: "", fileKey: p.fileKey })), ...choosePictures(refs, m.maxPictures - added.length - earlier.length)];
+  const first = pictures.length + 1;
+  pictures.push(...earlier.map((e) => ({ refId: "", fileKey: e.fileKey })));
   const voices: { refId: string; fileKey: string }[] = [];
   const tag = (kind: "Image" | "Audio", n: number) => (m.provider === "meta" ? `@${kind}${n}` : m.provider === "openrouter" ? `${kind} ${n}` : `reference ${kind.toLowerCase()} ${n}`);
   const lines = refs.map((r) => {
@@ -63,7 +87,9 @@ export function writePrompt(text: string, style: string, refs: Reference[], m: V
   const chosen = directionLines(d, { camera: /^Camera: /m.test(shot), light: /^Light: /m.test(shot), still: more.still });
   const pace = more.still ? "" : pick("tempo", d.tempo)?.say;
   const look = style && `Style: ${style}${chosen.length ? " Where this differs from the choices above, follow the choices above." : ""}`;
-  const prompt = [shot, ...chosen, pace, ...added.map((p, i) => USES[p.use](tag("Image", i + 1), p.name)), ...lines, look, !more.still && pick("sound", d.sound)?.say, "No text, subtitles, logos or watermarks in the picture."].filter(Boolean).join("\n");
+  // faces always come from the locked pictures, so a small error can't grow from shot to shot
+  const matched = earlier.map((e, i) => `${tag("Image", first + i)} is a moment from earlier in this scene${e.sameCamera ? ", from the same camera position" : ""}. Unless the script above changes them, keep the room, objects, clothes, hair, light and where people stand as they are there.${e.sameCamera ? " Keep the same view of the room." : " Use the new framing described above."}${refs.some((r) => r.type === "character") ? " Take faces only from the pictures of the people." : ""} Do not repeat its action.`);
+  const prompt = [shot, ...chosen, pace, ...added.map((p, i) => USES[p.use](tag("Image", i + 1), p.name)), ...lines, ...matched, look, !more.still && pick("sound", d.sound)?.say, "No text, subtitles, logos or watermarks in the picture."].filter(Boolean).join("\n");
   return { prompt, pictures: pictures.map((p) => p.fileKey), voices: voices.map((v) => v.fileKey) };
 }
 

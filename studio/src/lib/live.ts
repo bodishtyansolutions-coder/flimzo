@@ -30,6 +30,7 @@ export type LiveShot = {
   prompt: string;
   takeId: string | null; // the take shown
   liked: boolean;
+  matches: number[]; // earlier shots of the scene it was matched to
   look: string[]; // every choice that is not on Auto
 };
 export type ModelStats = { model: string; tries: number; good: number; seconds: number | null; usd: number };
@@ -84,6 +85,7 @@ export async function getShots(where?: { batchId?: string; kind?: "scene" | "tes
       prompt: s.prompt,
       takeId: show?.id ?? null,
       liked: show?.liked ?? false,
+      matches: s.earlier.map((e) => e.shot),
       look: summary(s.direction, ALL_KEYS),
     };
   });

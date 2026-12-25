@@ -153,6 +153,9 @@ export type ShotStatus = "waiting" | "sending" | "rendering" | "checking" | "don
 /** A picture added to one shot, and what the model should take from it. */
 export type ShotPicture = { fileKey: string; name: string; use: "start" | "look" | "object" | "place" | "pose" };
 
+/** A picture of an earlier shot of the scene that went with this one. */
+export type Earlier = { shot: number; fileKey: string; sameCamera: boolean };
+
 export const shot = studio.table(
   "shot",
   {
@@ -167,6 +170,8 @@ export const shot = studio.table(
     seriesId: text("series_id"), // whose picture style it follows, when it has no characters
     direction: jsonb("direction").$type<Direction>().notNull().default({}), // series, scene and shot choices together
     pictures: jsonb("pictures").$type<ShotPicture[]>().notNull().default([]),
+    remember: boolean("remember").notNull().default(false), // match the earlier shots of the scene
+    earlier: jsonb("earlier").$type<Earlier[]>().notNull().default([]), // what the last try was matched to
     status: text("status").$type<ShotStatus>().notNull().default("waiting"),
     note: text("note").notNull().default(""), // why it waits, failed or needs a look
     paused: boolean("paused").notNull().default(false),

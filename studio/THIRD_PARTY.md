@@ -8,11 +8,12 @@ Npm packages carry their own licences in `node_modules`. The parts below were ad
 | [wind-comic](https://github.com/ChrisChen667788/wind-comic), Copyright (c) 2026 ChrisChen667788 | MIT | Values for lowering music under speech (`src/lib/finish.ts`), the idea of exporting the edit to other programs |
 | [drama-skills](https://github.com/zenstory-ai/drama-skills), Copyright (c) 2026 drama-skills contributors | MIT | Editing rules: how tightly to cut around speech, colour matching, subtitle position, checks on the finished file (`src/lib/cut.ts`, `src/lib/finish.ts`) |
 | [screenplay-skills](https://github.com/PlotPartyAI/screenplay-skills), Copyright (c) 2026 Third Space AI Inc. (Plot Party) | MIT | Limits for vertical drama scripts (`src/lib/script-check.ts`, `src/lib/assistant.ts`) |
+| [ViMax](https://github.com/HKUDS/ViMax), Copyright (c) 2025 | MIT | Which earlier shots a new shot should match (`src/lib/prompt.ts`) |
 | [Geist](https://github.com/vercel/geist-font), Copyright (c) 2023 Vercel, in collaboration with basement.studio | SIL OFL 1.1, in `assets/Geist-LICENSE.txt` | Subtitle font |
 
 Before adding anything: check that the licence allows commercial use, keep the notice here, and leave out projects that are AGPL, GPL, non-commercial or without a licence.
 
-## MIT licence (applies to the four MIT projects above, each with its own copyright line)
+## MIT licence (applies to the MIT projects above, each with its own copyright line)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
