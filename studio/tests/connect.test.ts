@@ -9,6 +9,7 @@ import type { WorkInput } from "../src/lib/db/schema";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "studio-connect-"));
 process.env.STUDIO_DATA_DIR = dir;
 process.env.PRACTICE_MS = "50";
+process.env.BLENDER_PATH = "/nonexistent"; // a real Blender on this computer would start real renders
 delete process.env.DATABASE_URL;
 delete process.env.SUPABASE_URL;
 
