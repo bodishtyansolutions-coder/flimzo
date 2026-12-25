@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { addScene, deleteEpisode, deleteScene, produceScene, saveEpisode, saveScene } from "@/lib/actions";
 import type { LineKind, ScriptLine } from "@/lib/db/schema";
 import { mergeDirection, TEMPOS, type Direction } from "@/lib/direction";
-import { getModel, MODELS, priceOf } from "@/lib/models";
+import { getModel, isFree, MODELS, priceOf } from "@/lib/models";
+import { OPENING_SECONDS, suitsBlender, type Recipe } from "@/lib/recipe";
 import { cutScene, earlierShots, pictureCount, roomForEarlier } from "@/lib/prompt";
 import { checkScript } from "@/lib/script-check";
 import { usd } from "@/lib/format";
@@ -15,7 +16,7 @@ import { LookBar } from "./look";
 import { EpisodeTeam, type Review } from "./team";
 import { Field, Note, Sure, useAct } from "./ui";
 
-type Look = { id: string; name: string; type: "character" | "location"; locked: boolean; kinds: string[] };
+type Look = { id: string; name: string; type: "character" | "location"; locked: boolean; recipe: Partial<Recipe> | null; kinds: string[] };
 type Scene = { id: string; number: number; title: string; locationId: string | null; time: string; lines: ScriptLine[]; direction: Direction; sent: { shots: number; done: number } | null };
 type Episode = { id: string; number: number; title: string; hook: string; outline: string; cliffhanger: string; cast: string[] };
 
@@ -89,11 +90,13 @@ function Outline({ episode, people }: { episode: Episode; people: Look[] }) {
 function SceneEditor({ scene, assets, connected, paidOn, look }: { look: Direction; scene: Scene; assets: Look[]; connected: string[]; paidOn: boolean }) {
   const people = assets.filter((a) => a.type === "character");
   const places = assets.filter((a) => a.type === "location");
-  const usable = MODELS.filter((m) => m.provider === "practice" || connected.includes(m.provider));
+  const usable = MODELS.filter((m) => m.id !== "blender" && (m.provider === "practice" || connected.includes(m.provider)));
+  const [useBlender, setUseBlender] = useState(connected.includes("blender"));
+  const [opening, setOpening] = useState(false);
   const keys = useRef(scene.lines.length);
   const [v, setV] = useState({ title: scene.title, locationId: scene.locationId, time: scene.time, direction: scene.direction, lines: scene.lines.map((l, i) => ({ ...l, key: i })) });
   const [remember, setRemember] = useState(true);
-  const [modelId, setModel] = useState(usable.at(1)?.id ?? "practice");
+  const [modelId, setModel] = useState(usable.find((m) => !isFree(m))?.id ?? "practice");
   const [saved, setSaved] = useState<"saved" | "saving" | string>("saved");
   const version = useRef(0);
   const { busy, run, note } = useAct();
@@ -121,15 +124,21 @@ function SceneEditor({ scene, assets, connected, paidOn, look }: { look: Directi
 
   const model = MODELS.find((m) => m.id === modelId)!;
   const shots = cutScene(v.lines, people, model, v.time, TEMPOS.find((t) => t.id === mergeDirection(look, v.direction).tempo)?.cap);
+  const place = places.find((p) => p.id === v.locationId) ?? null;
+  const fits = shots.map((s) => suitsBlender(s, place, mergeDirection(look, v.direction)) !== null);
+  const inBlender = connected.includes("blender") ? fits.filter(Boolean).length : 0;
   const inScene = assets.filter((a) => a.id === v.locationId || shots.some((s) => s.characterIds.includes(a.id)));
   const open = inScene.filter((a) => !a.locked);
   const plan = shots.map((s, i) => ({ number: i + 1, prompt: s.prompt, assetIds: [...s.characterIds, ...(v.locationId ? [v.locationId] : [])] }));
   const total = shots.reduce((n, s, i) => {
+    if (useBlender && fits[i]) return n;
     const looks = assets.filter((a) => plan[i].assetIds.includes(a.id));
     const matched = remember ? Math.min(earlierShots(plan, plan[i]).length, roomForEarlier(model.maxPictures, 0, looks.length)) : 0;
     return n + priceOf(model, s.seconds, matched + pictureCount(looks, model.maxPictures - matched));
   }, 0);
-  const seconds = shots.reduce((n, s) => n + s.seconds, 0);
+  const opens = opening && connected.includes("blender") && Boolean(place?.recipe);
+  const seconds = shots.reduce((n, s) => n + s.seconds, 0) + (opens ? OPENING_SECONDS : 0);
+  const count = shots.length + (opens ? 1 : 0);
 
   return (
     <section className="panel mt-4" aria-label={`Scene ${scene.number}`}>
@@ -168,13 +177,15 @@ function SceneEditor({ scene, assets, connected, paidOn, look }: { look: Directi
         <span role="status" className={clsx("ml-auto text-xs", saved === "saved" || saved === "saving" ? "text-mute" : "text-bad")}>{saved === "saved" ? "Saved" : saved === "saving" ? "Saving" : saved}</span>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line p-3 sm:px-5">
-        <p className="num text-soft">{shots.length} {shots.length === 1 ? "shot" : "shots"}, {seconds} s, <span className="font-semibold text-white">{model.usdPerSecond ? `about ${usd(total)}` : "free"}</span></p>
+        <p className="num text-soft">{count} {count === 1 ? "shot" : "shots"}, {seconds} s, <span className="font-semibold text-white">{model.usdPerSecond ? `about ${usd(total)}` : "free"}</span></p>
         <select aria-label="Model" className="field w-auto" value={modelId} onChange={(e) => setModel(e.target.value)}>{usable.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
         {shots.length > 1 && <label className="flex h-10 cursor-pointer items-center gap-2 text-soft" title="Each shot sees pictures of the earlier ones, so the room, clothes and positions stay the same. Shots are made one after another."><input type="checkbox" className="size-4 accent-white" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Match earlier shots</label>}
+        {connected.includes("blender") && place?.recipe && <label className="flex h-10 cursor-pointer items-center gap-2 text-soft" title="Two seconds of the place from Blender before anybody speaks. The next shot is matched to it. Better not in the first scene, where the hook must come first."><input type="checkbox" className="size-4 accent-white" checked={opening} onChange={(e) => setOpening(e.target.checked)} />Opening view, free</label>}
+        {inBlender > 0 && <label className="flex h-10 cursor-pointer items-center gap-2 text-soft" title="Shots of a place, the weather or an effect, with nobody in them. Free, on this computer."><input type="checkbox" className="size-4 accent-white" checked={useBlender} onChange={(e) => setUseBlender(e.target.checked)} />{inBlender} in Blender, free</label>}
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <Note note={note} />
           {scene.sent && <Link href="/" className="text-soft underline underline-offset-2">Sent before: {scene.sent.done} of {scene.sent.shots} shots done</Link>}
-          <button className="btn btn-main" disabled={busy || !shots.length || open.length > 0} onClick={() => run(async () => { const r = await saveScene(scene.id, clean()); return r.ok ? produceScene(scene.id, modelId, remember) : r; })}><FilmSlate size={16} weight="fill" aria-hidden /> {scene.sent ? "Send again" : "Send to production"}</button>
+          <button className="btn btn-main" disabled={busy || !shots.length || open.length > 0} onClick={() => run(async () => { const r = await saveScene(scene.id, clean()); return r.ok ? produceScene(scene.id, modelId, remember, useBlender, opens) : r; })}><FilmSlate size={16} weight="fill" aria-hidden /> {scene.sent ? "Send again" : "Send to production"}</button>
         </div>
         {open.length > 0 && <p className="w-full text-[0.8125rem] text-warn">Lock first: {open.map((a, i) => <span key={a.id}>{i > 0 && ", "}<Link href={`/assets/${a.id}`} className="underline underline-offset-2">{a.name}</Link></span>)}</p>}
         {total > 0 && !paidOn && <p className="w-full text-[0.8125rem] text-warn">Paid services are off, so the shots will wait. <Link href="/costs" className="underline underline-offset-2">Open Costs</Link></p>}

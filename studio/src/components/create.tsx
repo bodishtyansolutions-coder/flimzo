@@ -10,7 +10,7 @@ import { FEELINGS, mergeDirection, type Direction, type Feeling } from "@/lib/di
 import { usd } from "@/lib/format";
 import type { Library, LibraryPicture } from "@/lib/library";
 import type { Live, LiveShot } from "@/lib/live";
-import { clampSeconds, MODELS, PICTURE_USD, priceOf } from "@/lib/models";
+import { clampSeconds, MODELS, PICTURE_USD, priceOf, isFree } from "@/lib/models";
 import { namedIn, pictureCount } from "@/lib/prompt";
 import type { Limits } from "@/lib/settings";
 import { Shot, ShotSheet } from "./live";
@@ -29,7 +29,7 @@ export function Create({ start, series, assets, connected, limits, library, firs
   const [text, setText] = useState(start?.prompt ?? "");
   const [seriesId, setSeries] = useState<string | null>(start ? start.seriesId : series[0]?.id ?? null);
   const [mode, setMode] = useState<"video" | "picture">("video");
-  const [modelId, setModel] = useState(usable.find((m) => m.id === start?.model)?.id ?? usable.at(1)?.id ?? "practice");
+  const [modelId, setModel] = useState(usable.find((m) => m.id === start?.model)?.id ?? usable.find((m) => !isFree(m))?.id ?? "practice");
   const [seconds, setSeconds] = useState(start?.seconds ?? 5);
   const [ratio, setRatio] = useState<Ratio>((start?.ratio as Ratio) ?? "9:16");
   const [count, setCount] = useState(1);

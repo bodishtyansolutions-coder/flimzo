@@ -1,12 +1,15 @@
 import "server-only";
+import * as blenderApp from "./blender";
 import { needKey } from "./connections";
+import { newId } from "./db";
 import type { VideoModel } from "./models";
+import type { Recipe } from "./recipe";
 import { linkFor, load } from "./storage";
 import { practiceClip } from "./video";
 
-export type Job = { prompt: string; seconds: number; ratio: string; pictures: string[]; voices: string[]; silent?: boolean };
+export type Job = { prompt: string; seconds: number; ratio: string; pictures: string[]; voices: string[]; silent?: boolean; recipe?: Recipe | null };
 export type Progress =
-  | { state: "running"; progress: number | null }
+  | { state: "running"; progress: number | null; note?: string }
   | { state: "done"; video: Buffer }
   | { state: "failed"; message: string; retry: boolean };
 
@@ -20,6 +23,8 @@ export class Refused extends Error {
 type Adapter = {
   start(m: VideoModel, job: Job): Promise<string>;
   check(m: VideoModel, jobId: string, job: Job): Promise<Progress>;
+  /** After the clip is stored, or when nobody wants it any more. */
+  release?(jobId: string): Promise<void>;
 };
 
 const get = (b: unknown, ...path: (string | number)[]) => path.reduce<unknown>((v, k) => (v as Record<string | number, unknown> | null | undefined)?.[k], b);
@@ -30,6 +35,7 @@ async function ready<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (e) {
+    if (e instanceof Refused) throw e;
     throw new Refused(e instanceof Error ? e.message : "The shot could not be prepared", false);
   }
 }
@@ -162,6 +168,28 @@ const openrouter: Adapter = {
   },
 };
 
+/** Blender on this computer: free, one clip at a time. */
+const blender: Adapter = {
+  async start(_m, job) {
+    return ready(async () => {
+      if (!job.recipe) throw new Error("Blender has no place that fits this shot. Choose another model.");
+      const id = newId("bl");
+      await blenderApp.startRender(id, { recipe: job.recipe, seconds: job.seconds, ratio: job.ratio }).catch((e) => {
+        if (e instanceof blenderApp.Busy) throw new Refused(e.message, true);
+        throw e;
+      });
+      return id;
+    });
+  },
+  async check(_m, id) {
+    const now = await blenderApp.lookAt(id);
+    if (now.state === "running") return now;
+    if (now.state === "failed") return { ...now, retry: false };
+    return { state: "done", video: await blenderApp.clipOf(id) };
+  },
+  release: (id) => blenderApp.stopRender(id),
+};
+
 /** Behaves like a real service, with visible progress, but costs nothing. */
 const practice: Adapter = {
   async start() {
@@ -179,6 +207,7 @@ export function adapterFor(m: VideoModel): Adapter {
   if (m.provider === "meta") return meta;
   if (m.provider === "minimax") return minimax;
   if (m.provider === "openrouter") return openrouter;
+  if (m.provider === "blender") return blender;
   if (m.provider === "practice") return practice;
   throw new Error("This model has no connection yet");
 }

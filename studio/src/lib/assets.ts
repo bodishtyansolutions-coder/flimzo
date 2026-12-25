@@ -1,10 +1,13 @@
 import "server-only";
 import { asc, eq } from "drizzle-orm";
+import fs from "node:fs/promises";
 import sharp from "sharp";
+import { lookAt, startRender, stopRender } from "./blender";
 import { getDb, newId, schema } from "./db";
 import { average, findFaces, SAME_PERSON, similarity } from "./faces";
 import { PICTURE_USD } from "./models";
 import { CHARACTER_VIEWS, LOCATION_VIEWS } from "./prompt";
+import { recipeFor, VIEWS } from "./recipe";
 import { makePicture, Refused } from "./providers";
 import { book, unbook } from "./settings";
 import { drop, save } from "./storage";
@@ -110,6 +113,26 @@ export async function drawPicture(assetId: string, kind: string, extra: string) 
     throw e;
   }
   await addPicture(assetId, kind, picture);
+}
+
+/** Films one view of a location in Blender, on this computer and for free. */
+export async function buildPicture(assetId: string, kind: string) {
+  const { a } = await openAsset(assetId);
+  if (!a.recipe) throw new Error("Choose what Blender should build first");
+  if (!(kind in VIEWS)) throw new Error("Choose which view this is");
+  const recipe = recipeFor("", a.recipe)!;
+  const job = newId("bl");
+  try {
+    await startRender(job, { recipe: { ...recipe, time: a.recipe.time ?? recipe.time, view: { move: "static", lens: "wide", ...VIEWS[kind as keyof typeof VIEWS] } }, seconds: 4, ratio: "9:16", still: true });
+    for (const end = Date.now() + 12 * 60e3; Date.now() < end; await new Promise((r) => setTimeout(r, 1000))) {
+      const now = await lookAt(job);
+      if (now.state === "failed") throw new Error(now.message);
+      if (now.state === "done") return await addPicture(assetId, kind, await fs.readFile(now.frames[0]));
+    }
+    throw new Error("Blender needed more than 12 minutes, so it was stopped");
+  } finally {
+    await stopRender(job);
+  }
 }
 
 /** Fixes the look. For a character, the face from all matching pictures becomes the one every clip is compared with. */

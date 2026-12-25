@@ -1,5 +1,6 @@
 import type { Cut, Finding } from "../cut";
 import type { Direction, Lighting, Palette } from "../direction";
+import type { Recipe } from "../recipe";
 import { boolean, doublePrecision, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 /** Everything lives in its own Postgres schema, apart from the public Flimza site. */
@@ -92,6 +93,7 @@ export const asset = studio.table(
     lighting: text("lighting").notNull().default(""), // locations
     voice: text("voice").notNull().default(""), // characters
     voiceKey: text("voice_key"), // voice sample file
+    recipe: jsonb("recipe").$type<Partial<Recipe>>(), // locations: what Blender builds for it
     lockedAt: at("locked_at"),
     face: jsonb("face").$type<number[]>(), // the locked face, as numbers
     createdAt: at("created_at").notNull().defaultNow(),
@@ -199,6 +201,7 @@ export const shot = studio.table(
     assetIds: jsonb("asset_ids").$type<string[]>().notNull().default([]),
     seriesId: text("series_id"), // whose picture style it follows, when it has no characters
     direction: jsonb("direction").$type<Direction>().notNull().default({}), // series, scene and shot choices together
+    recipe: jsonb("recipe").$type<Recipe>(), // what Blender builds, for shots it makes
     pictures: jsonb("pictures").$type<ShotPicture[]>().notNull().default([]),
     remember: boolean("remember").notNull().default(false), // match the earlier shots of the scene
     earlier: jsonb("earlier").$type<Earlier[]>().notNull().default([]), // what the last try was matched to

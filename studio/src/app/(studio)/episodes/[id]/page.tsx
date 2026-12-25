@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { EpisodeEditor } from "@/components/episode";
+import { connected } from "@/lib/connections";
 import { getDb, schema } from "@/lib/db";
 import { PresetsProvider } from "@/components/look";
 import { getPresets } from "@/lib/library";
@@ -24,7 +25,6 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
   const cast = await db.select().from(schema.episodeCast).where(eq(schema.episodeCast.episodeId, episode.id));
   const assets = await db.select().from(schema.asset).where(eq(schema.asset.seriesId, series.id)).orderBy(asc(schema.asset.createdAt));
   const images = assets.length ? await db.select({ assetId: schema.assetImage.assetId, kind: schema.assetImage.kind }).from(schema.assetImage).where(inArray(schema.assetImage.assetId, assets.map((a) => a.id))) : [];
-  const connected = (await db.select().from(schema.connection)).filter((c) => c.status === "ok").map((c) => c.provider);
   const sent = scenes.length
     ? await db.select({ sceneId: schema.batch.sceneId, n: sql<number>`count(*)::int`, done: sql<number>`(count(*) filter (where ${schema.shot.status} = 'done'))::int` }).from(schema.shot).innerJoin(schema.batch, eq(schema.batch.id, schema.shot.batchId)).where(and(inArray(schema.batch.sceneId, scenes.map((s) => s.id)))).groupBy(schema.batch.sceneId)
     : [];
@@ -40,8 +40,8 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
         episode={{ ...episode, cast: cast.map((c) => c.assetId) }}
         back={`/series/${series.id}?season=${season.number}`}
         scenes={scenes.map((s) => { const x = sent.find((b) => b.sceneId === s.id); return { ...s, sent: x ? { shots: Number(x.n), done: Number(x.done) } : null }; })}
-        assets={assets.map((a) => ({ id: a.id, name: a.name, type: a.type, locked: Boolean(a.lockedAt), kinds: images.filter((i) => i.assetId === a.id).map((i) => i.kind) }))}
-        connected={connected}
+        assets={assets.map((a) => ({ id: a.id, name: a.name, type: a.type, locked: Boolean(a.lockedAt), recipe: a.recipe, kinds: images.filter((i) => i.assetId === a.id).map((i) => i.kind) }))}
+        connected={await connected()}
         paidOn={(await getLimits()).paidOn}
       />
     </PresetsProvider>

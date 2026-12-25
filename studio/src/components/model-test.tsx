@@ -58,7 +58,7 @@ export function ModelTest({ assets, connected, limits, first }: { assets: Look[]
         <fieldset>
           <legend className="label">Models</legend>
           <ul className="divide-y divide-line rounded-xl border border-line">
-            {MODELS.map((m) => {
+            {MODELS.filter((m) => m.id !== "blender").map((m) => {
               const ready = m.provider === "practice" || connected.includes(m.provider);
               return (
                 <li key={m.id}><label className={clsx("flex items-start gap-3 p-3", ready ? "cursor-pointer" : "opacity-55")}>

@@ -97,10 +97,10 @@ export async function getLive(): Promise<Live> {
   const week = new Date(from.getTime() - 6 * 864e5);
   const [shots, limits, gpus, spent] = await Promise.all([getShots(), getLimits(), getGpus(), spentToday(db)]);
   const counts = Object.fromEntries((await db.select({ s: schema.shot.status, n: sql<number>`count(*)::int` }).from(schema.shot).groupBy(schema.shot.status)).map((r) => [r.s, Number(r.n)]));
-  // practice clips are left out of every average, because they say nothing about real quality or price
-  const real = sql`${schema.take.model} <> 'practice'`;
+  // practice and Blender clips are left out of every average, because they say nothing about real quality or price
+  const real = sql`${schema.take.model} not in ('practice', 'blender')`;
   const length = sql<number | null>`(avg(extract(epoch from ${schema.take.finishedAt} - ${schema.take.startedAt})) filter (where ${schema.take.videoKey} is not null))::float8`;
-  const [done] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.shot).where(and(eq(schema.shot.status, "done"), gte(schema.shot.finishedAt, from), sql`${schema.shot.model} <> 'practice'`));
+  const [done] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.shot).where(and(eq(schema.shot.status, "done"), gte(schema.shot.finishedAt, from), sql`${schema.shot.model} not in ('practice', 'blender')`));
   const [avg] = await db.select({ seconds: length, usd: sql<number>`coalesce(sum(${schema.take.usd}), 0)::float8` }).from(schema.take).where(and(gte(schema.take.startedAt, from), real));
   const models = await db
     .select({ model: schema.take.model, tries: sql<number>`count(*)::int`, good: sql<number>`(count(*) filter (where ${schema.take.status} = 'good'))::int`, seconds: length, usd: sql<number>`coalesce(sum(${schema.take.usd}), 0)::float8` })

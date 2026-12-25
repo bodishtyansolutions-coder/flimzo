@@ -1,5 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
+import { findBlender } from "./blender";
 import { getDb, schema } from "./db";
 import { PROVIDERS, type ProviderId } from "./models";
 import { seal, unseal } from "./secret";
@@ -25,6 +26,12 @@ export async function saveKey(provider: ProviderId, key: string) {
   const db = await getDb();
   const value = { cipher: seal(key, provider), hint: key.slice(-4), status: "untested", message: "", checkedAt: null };
   await db.insert(schema.connection).values({ provider, ...value }).onConflictDoUpdate({ target: schema.connection.provider, set: value });
+}
+
+/** Everything that can make clips right now: services with a working key, and Blender when it is installed. */
+export async function connected(): Promise<string[]> {
+  const rows = (await (await getDb()).select().from(schema.connection)).filter((c) => c.status === "ok").map((c) => c.provider);
+  return (await findBlender()) ? [...rows, "blender"] : rows;
 }
 
 type Probe = { url: string; init?: RequestInit; read?: (body: unknown) => string };

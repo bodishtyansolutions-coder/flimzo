@@ -5,6 +5,7 @@ import type { Earlier, ShotStatus } from "./db/schema";
 import { findFaces, SAME_PERSON, scorePeople } from "./faces";
 import { getModel, priceOf } from "./models";
 import { earlierShots, roomForEarlier, writePrompt, type Reference } from "./prompt";
+import { recipeFor, type Recipe } from "./recipe";
 import { adapterFor, Refused } from "./providers";
 import { book, getLimits, unbook } from "./settings";
 import { load, save } from "./storage";
@@ -16,7 +17,7 @@ const later = (seconds: number) => new Date(Date.now() + seconds * 1000);
 export const ACTIVE: ShotStatus[] = ["waiting", "sending", "rendering", "checking"];
 
 /** Locked people and places of a shot, in order, with their pictures. */
-export async function references(db: DB, ids: string[]): Promise<(Reference & { face: number[] | null; locked: boolean; seriesId: string })[]> {
+export async function references(db: DB, ids: string[]): Promise<(Reference & { face: number[] | null; recipe: Partial<Recipe> | null; locked: boolean; seriesId: string })[]> {
   if (!ids.length) return [];
   const assets = await db.select().from(schema.asset).where(inArray(schema.asset.id, ids));
   const images = await db.select().from(schema.assetImage).where(inArray(schema.assetImage.assetId, ids)).orderBy(asc(schema.assetImage.createdAt));
@@ -54,7 +55,7 @@ async function jobFor(shot: Shot) {
   const refs = await references(db, shot.assetIds);
   const open = refs.filter((r) => !r.locked);
   const text = writePrompt(shot.prompt, await styleOf(db, shot.seriesId ?? refs[0]?.seriesId), refs, m, { direction: shot.direction, pictures: shot.pictures, earlier: shot.earlier });
-  return { m, refs, open, job: { ...text, seconds: shot.seconds, ratio: shot.ratio, silent: shot.direction.sound === "off" } };
+  return { m, refs, open, job: { ...text, seconds: shot.seconds, ratio: shot.ratio, silent: shot.direction.sound === "off", recipe: m.provider === "blender" ? (shot.recipe ?? recipeFor(shot.prompt, refs.find((r) => r.type === "location")?.recipe ?? null, shot.direction)) : null } };
 }
 
 /** Pictures of the earlier shots this one should match, or the number of the shot it has to wait for. */
@@ -119,7 +120,7 @@ async function follow(shot: Shot) {
   const [take] = await db.select().from(schema.take).where(eq(schema.take.id, shot.takeId ?? ""));
   if (!take?.jobId) return update(shot.id, { status: "failed", note: "The job number was lost", finishedAt: new Date() });
   const { m, refs, job } = await jobFor(shot);
-  const wait = m.provider === "practice" ? 1 : 10;
+  const wait = m.provider === "practice" ? 1 : m.provider === "blender" ? 3 : 10;
 
   let videoKey = take.videoKey;
   let video: Buffer;
@@ -136,7 +137,7 @@ async function follow(shot: Shot) {
     }
     if (p.state === "running") {
       await db.update(schema.take).set({ progress: p.progress }).where(eq(schema.take.id, take.id));
-      return update(shot.id, { note: "", nextAt: later(wait) });
+      return update(shot.id, { note: p.note ?? "", nextAt: later(wait) });
     }
     if (p.state === "failed") {
       await endTake(take.id, { status: "failed", error: p.message });
@@ -145,6 +146,7 @@ async function follow(shot: Shot) {
     video = p.video;
     videoKey = await save(`clips/${take.id}.mp4`, video);
     await db.update(schema.take).set({ videoKey, status: "checking", progress: 100 }).where(eq(schema.take.id, take.id));
+    await adapterFor(m).release?.(take.jobId);
     await db.update(schema.shot).set({ status: "checking", note: "" }).where(and(eq(schema.shot.id, shot.id), eq(schema.shot.status, "rendering")));
   }
 

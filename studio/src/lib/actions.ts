@@ -7,6 +7,7 @@ import { z } from "zod";
 import * as assets from "./assets";
 import * as assistant from "./assistant";
 import { allowAttempt, assertOwner, clearAttempts, endSession, startSession } from "./auth";
+import { findBlender } from "./blender";
 import * as connections from "./connections";
 import type { Cut, CutClip } from "./cut";
 import { getDb, newId, schema } from "./db";
@@ -18,6 +19,8 @@ import * as finish from "./finish";
 import * as library from "./library";
 import { clampSeconds, getModel, MODELS, PROVIDERS } from "./models";
 import { cutScene } from "./prompt";
+import { adapterFor } from "./providers";
+import { EFFECTS, OPENING_SECONDS, openingOf, recipeFor, SETS, suitsBlender, TIMES, WEATHERS } from "./recipe";
 import * as room from "./room";
 import { importFile } from "./import";
 import { checkPassword, hashPassword, sameText } from "./secret";
@@ -167,8 +170,16 @@ export const saveAsset = async (aid: string, v: z.infer<typeof assetFields>) =>
     const rows = await (await getDb()).update(schema.asset).set(assetFields.parse(v)).where(and(eq(schema.asset.id, id.parse(aid)), sql`${schema.asset.lockedAt} is null`)).returning({ id: schema.asset.id });
     if (!rows.length) throw new Error("It is locked. Unlock first to change anything.");
   });
+const placeRecipe = z.object({ set: z.enum(SETS.map((s) => s.id)), time: z.enum(TIMES), weather: z.enum(WEATHERS.map((w) => w.id)), effects: z.array(z.enum(EFFECTS.map((e) => e.id))).max(6), seed: z.number().int().min(1).max(9999) });
 export const drawPicture = async (aid: string, kind: string, extra: string) => act(() => assets.drawPicture(id.parse(aid), kind, text(500).parse(extra)));
 export const removePicture = async (imageId: string) => act(() => assets.removePicture(id.parse(imageId)));
+export const setPlace = async (aid: string, recipe: z.input<typeof placeRecipe> | null) =>
+  act(async () => {
+    const rows = await (await getDb()).update(schema.asset).set({ recipe: placeRecipe.nullable().parse(recipe) }).where(and(eq(schema.asset.id, id.parse(aid)), eq(schema.asset.type, "location"), sql`${schema.asset.lockedAt} is null`)).returning({ id: schema.asset.id });
+    if (!rows.length) throw new Error("It is locked. Unlock first to change anything.");
+  });
+/** One picture of the place from Blender, free. Takes a minute or so. */
+export const buildPicture = async (aid: string, kind: string) => act(() => assets.buildPicture(id.parse(aid), kind));
 export const lockAsset = async (aid: string) => act(() => assets.lock(id.parse(aid)));
 export const unlockAsset = async (aid: string) => act(() => assets.unlock(id.parse(aid)));
 
@@ -180,7 +191,7 @@ async function mustBeLocked(ids: string[]) {
 }
 
 /** Cuts a saved scene into shots and sends them to production. */
-export const produceScene = async (sceneId: string, modelId: string, remember: boolean) =>
+export const produceScene = async (sceneId: string, modelId: string, remember: boolean, useBlender = false, opening = false) =>
   act(async () => {
     const db = await getDb();
     const [row] = await db
@@ -198,14 +209,19 @@ export const produceScene = async (sceneId: string, modelId: string, remember: b
     const direction: Direction = { ...look, tempo: "one-take" };
     const shots = cutScene(row.scene.lines as ScriptLine[], people, m, row.scene.time, TEMPOS.find((t) => t.id === tempo)?.cap);
     if (!shots.length) throw new Error("The scene has no lines yet");
+    const [place] = row.scene.locationId ? await db.select({ name: schema.asset.name, recipe: schema.asset.recipe }).from(schema.asset).where(eq(schema.asset.id, row.scene.locationId)) : [];
+    const free = z.boolean().parse(useBlender) && (await findBlender()) !== null;
+    const planned = shots.map((s) => ({ ...s, recipe: free ? suitsBlender(s, place ?? null, direction) : null }));
+    if (z.boolean().parse(opening) && place?.recipe && (await findBlender())) planned.unshift({ prompt: `Time: ${row.scene.time}\nOpening view of ${place.name}.`, seconds: OPENING_SECONDS, characterIds: [], recipe: openingOf(place.recipe, row.scene.time, direction) });
     await mustBeLocked([...new Set([...shots.flatMap((s) => s.characterIds), ...(row.scene.locationId ? [row.scene.locationId] : [])])]);
     const { tries } = await getLimits();
     const batchId = newId("bat");
     await db.transaction(async (tx) => {
       await tx.insert(schema.batch).values({ id: batchId, kind: "scene", sceneId, title: `S${row.season.number} E${row.episode.number}, scene ${row.scene.number}` });
-      await tx.insert(schema.shot).values(shots.map((s, i) => ({ id: newId("shot"), batchId, number: i + 1, prompt: s.prompt, direction, seriesId: row.season.seriesId, seconds: s.seconds, model: m.id, maxTries: tries, remember: z.boolean().parse(remember), assetIds: [...s.characterIds, ...(row.scene.locationId ? [row.scene.locationId] : [])] })));
+      await tx.insert(schema.shot).values(planned.map((s, i) => ({ id: newId("shot"), batchId, number: i + 1, prompt: s.prompt, direction, seriesId: row.season.seriesId, seconds: s.seconds, model: s.recipe ? "blender" : m.id, recipe: s.recipe, maxTries: tries, remember: z.boolean().parse(remember), assetIds: [...s.characterIds, ...(row.scene.locationId ? [row.scene.locationId] : [])] })));
     });
-    return { id: batchId, message: `${shots.length} ${shots.length === 1 ? "shot" : "shots"} sent to production` };
+    const made = planned.filter((s) => s.recipe).length;
+    return { id: batchId, message: `${planned.length} ${planned.length === 1 ? "shot" : "shots"} sent to production${made ? `, ${made} of them to Blender` : ""}` };
   });
 
 const test = z.object({ prompt: text(4000).min(5), seconds: z.number().int().min(1).max(30), ratio: z.enum(["9:16", "16:9", "1:1"]), models: z.array(z.string()).min(1).max(MODELS.length), assetIds: z.array(id).max(6) });
@@ -243,6 +259,11 @@ export const createShot = async (v: CreateInput) =>
     if (c.pictures.length + c.assetIds.length > m.maxPictures) throw new Error(`${m.name} takes ${m.maxPictures} pictures at most. Remove some.`);
     await mustBeLocked(c.assetIds);
     const direction = await fullLook(c.seriesId, c.direction);
+    if (m.provider === "blender") {
+      const looks = await references(await getDb(), c.assetIds);
+      if (looks.some((r) => r.type === "character")) throw new Error("Blender makes places and effects, without people. Choose another model for this shot.");
+      if (!recipeFor(c.prompt, looks[0]?.recipe ?? null, direction)) throw new Error(`Say which place it is. Blender can build: ${SETS.map((s) => s.name.toLowerCase()).join(", ")}.`);
+    }
     const db = await getDb();
     const batchId = newId("bat");
     await db.transaction(async (tx) => {
@@ -316,7 +337,10 @@ export const pauseShot = async (shotId: string, paused: boolean) => act(async ()
 /** Stops following a shot. A clip already being made at the service is still charged there. */
 export const stopShot = async (shotId: string) =>
   act(async () => {
-    await (await getDb()).update(schema.shot).set({ status: "stopped", note: "Stopped by you", finishedAt: new Date() }).where(and(eq(schema.shot.id, id.parse(shotId)), inArray(schema.shot.status, ["waiting", "sending", "rendering", "checking"])));
+    const db = await getDb();
+    const [take] = await db.select({ jobId: schema.take.jobId, model: schema.take.model }).from(schema.take).innerJoin(schema.shot, eq(schema.shot.takeId, schema.take.id)).where(and(eq(schema.shot.id, id.parse(shotId)), eq(schema.shot.status, "rendering")));
+    await db.update(schema.shot).set({ status: "stopped", note: "Stopped by you", finishedAt: new Date() }).where(and(eq(schema.shot.id, id.parse(shotId)), inArray(schema.shot.status, ["waiting", "sending", "rendering", "checking"])));
+    if (take?.jobId) await adapterFor(getModel(take.model)).release?.(take.jobId);
   });
 export const retryShot = async (shotId: string, prompt?: string) =>
   act(async () => {

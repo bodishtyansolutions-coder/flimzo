@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asc, eq } from "drizzle-orm";
 import { AssetEditor } from "@/components/asset-editor";
+import { PlaceBuilder } from "@/components/place";
+import { findBlender } from "@/lib/blender";
 import { getDb, schema } from "@/lib/db";
 import { SAME_PERSON } from "@/lib/faces";
 import { mediaUrl } from "@/lib/storage";
@@ -25,6 +27,7 @@ export default async function AssetPage({ params }: { params: Promise<{ id: stri
         images={images.map((i) => ({ id: i.id, kind: i.kind, url: mediaUrl(i.fileKey)!, face: Boolean(i.face), match: i.match, different: i.match !== null && i.match < SAME_PERSON && i.kind !== "Side" }))}
         canDraw={meta?.status === "ok"}
       />
+      {!person && <PlaceBuilder id={a.id} name={a.name} look={a.look} saved={a.recipe} locked={Boolean(a.lockedAt)} installed={(await findBlender()) !== null} filled={images.map((i) => i.kind)} />}
     </div>
   );
 }

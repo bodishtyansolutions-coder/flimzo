@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { asc, eq } from "drizzle-orm";
 import { Create, type Start } from "@/components/create";
 import { PresetsProvider } from "@/components/look";
+import { connected } from "@/lib/connections";
 import { getDb, schema } from "@/lib/db";
 import { getLibrary, getPresets } from "@/lib/library";
 import { getShots } from "@/lib/live";
@@ -17,7 +18,6 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
   const series = await db.select({ id: schema.series.id, title: schema.series.title, direction: schema.series.direction }).from(schema.series).orderBy(asc(schema.series.createdAt));
   const assets = await db.select().from(schema.asset).orderBy(asc(schema.asset.createdAt));
   const images = await db.select().from(schema.assetImage).orderBy(asc(schema.assetImage.createdAt));
-  const connected = (await db.select().from(schema.connection)).filter((c) => c.status === "ok").map((c) => c.provider);
   const [shot] = q.from ? await db.select().from(schema.shot).where(eq(schema.shot.id, q.from)) : [];
   const [picture] = q.start ? await db.select().from(schema.picture).where(eq(schema.picture.id, q.start)) : [];
   const first: Start | null = shot || picture ? {
@@ -39,7 +39,7 @@ export default async function CreatePage({ searchParams }: { searchParams: Promi
           const mine = images.filter((i) => i.assetId === a.id);
           return { id: a.id, seriesId: a.seriesId, name: a.name, type: a.type, locked: Boolean(a.lockedAt), kinds: mine.map((i) => i.kind), picture: mediaUrl((mine.find((i) => i.kind === "Front" || i.kind === "Wide") ?? mine[0])?.fileKey) };
         })}
-        connected={connected}
+        connected={await connected()}
         limits={await getLimits()}
         library={await getLibrary()}
         first={await getShots({ kind: "free" })}
