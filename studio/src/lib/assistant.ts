@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { needKey } from "./connections";
 import { getDb, newId, schema } from "./db";
+import { LIGHTINGS, LIST_KEYS, optionsOf, PALETTES, type Direction, type ListKey } from "./direction";
 import { book, unbook } from "./settings";
 
 const LINE = z.object({ kind: z.enum(["action", "dialogue", "performance", "lighting", "camera"]), text: z.string().min(1).max(600), character: z.string().nullish() });
@@ -95,4 +96,22 @@ export async function writeScenes(episodeId: string) {
       lines: s.lines.map((l) => ({ kind: l.kind, text: l.text, ...(l.character ? { characterId: people.find((p) => p.name === l.character)?.id } : {}) })),
     })),
   );
+}
+
+/** Reads a scene and picks the look for it. Only options the studio knows can come back. */
+export async function chooseLook(text: string, about: string): Promise<Direction> {
+  const keys = LIST_KEYS.filter((k) => k !== "sound");
+  const menu = [...keys.map((k) => `${k}: ${optionsOf(k).map((x) => `${x.id} (${x.about || x.name})`).join(", ")}`), `palette: ${PALETTES.map((p) => `${p.id} (${p.say})`).join(", ")}`, `lighting: ${LIGHTINGS.map((l) => `${l.id} (${l.about})`).join(", ")}`].join("\n");
+  const answer = await ask(
+    z.record(z.string(), z.unknown()),
+    "You are a director of photography. Choose the look of one shot. Answer with one flat JSON object: each key is a setting, each value is one option id. Leave a key out when the shot does not need it. Prefer few, clear choices that fit together.\nSETTINGS:\n" + menu,
+    `${about}\n\nSHOT:\n${text}`,
+  );
+  const out: Direction = {};
+  for (const k of keys) if (optionsOf(k).some((x) => x.id === answer[k])) Object.assign(out, { [k satisfies ListKey]: answer[k] });
+  const p = PALETTES.find((x) => x.id === answer.palette);
+  const l = LIGHTINGS.find((x) => x.id === answer.lighting);
+  if (p) out.palette = { id: p.id, name: p.name, colors: p.colors };
+  if (l) out.lighting = { id: l.id, name: l.name, lights: l.lights };
+  return out;
 }

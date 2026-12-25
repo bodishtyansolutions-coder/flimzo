@@ -1,4 +1,5 @@
-import type { ScriptLine } from "./db/schema";
+import type { ScriptLine, ShotPicture } from "./db/schema";
+import { directionLines, FEELINGS, LEVELS, pick, type Direction } from "./direction";
 import { clampSeconds, type VideoModel } from "./models";
 
 /** What a shot needs to know about a locked person or place. */
@@ -28,9 +29,21 @@ export function choosePictures(refs: Reference[], max: number) {
 export const pictureCount = (looks: { id: string; type: "character" | "location"; kinds: string[] }[], max: number) =>
   choosePictures(looks.map((l) => ({ ...l, name: "", look: "", lighting: "", voice: "", voiceKey: null, images: l.kinds.map((kind) => ({ kind, fileKey: "" })) })), max).length;
 
-/** The full text sent to the model: the shot, then who and where, tied to their pictures. */
-export function writePrompt(shot: string, style: string, refs: Reference[], m: VideoModel) {
-  const pictures = choosePictures(refs, m.maxPictures);
+const USES: Record<ShotPicture["use"], (tag: string, name: string) => string> = {
+  start: (t) => `${t} is the exact first frame. Start from it and continue the movement naturally.`,
+  look: (t) => `Take the light, colour and mood from ${t}, not its people or objects.`,
+  object: (t, n) => `Show the object in ${t}${n ? ` (${n})` : ""} exactly as it is there: same shape, material and colour.`,
+  place: (t) => `The place is the one in ${t}. Keep it the same.`,
+  pose: (t) => `Take the pose and composition from ${t}, not the person.`,
+};
+
+/** The full text sent to the model: the shot, the director's choices, then who and where, tied to their pictures. */
+export function writePrompt(text: string, style: string, refs: Reference[], m: VideoModel, more: { direction?: Direction; pictures?: ShotPicture[]; still?: boolean } = {}) {
+  const d = more.direction ?? {};
+  const shot = text.trim().replace(/@(?=\p{L})/gu, ""); // "@Vlad" is only how a name is typed
+  // pictures added by hand always go in; characters and places share the rest
+  const added = (more.pictures ?? []).slice(0, m.maxPictures);
+  const pictures = [...added.map((p) => ({ refId: "", fileKey: p.fileKey })), ...choosePictures(refs, m.maxPictures - added.length)];
   const voices: { refId: string; fileKey: string }[] = [];
   const tag = (kind: "Image" | "Audio", n: number) => (m.provider === "meta" ? `@${kind}${n}` : m.provider === "openrouter" ? `${kind} ${n}` : `reference ${kind.toLowerCase()} ${n}`);
   const lines = refs.map((r) => {
@@ -42,9 +55,15 @@ export function writePrompt(shot: string, style: string, refs: Reference[], m: V
       voices.push({ refId: r.id, fileKey: r.voiceKey });
       line += ` ${r.name} speaks with the voice in ${tag("Audio", voices.length)}.`;
     } else if (r.voice) line += ` Voice: ${r.voice}.`;
+    const f = d.feelings?.[r.id];
+    const feeling = FEELINGS.find((x) => x.id === f?.id);
+    if (f && feeling) line += ` ${r.name} plays ${feeling.say} (${LEVELS[f.level]}).`;
     return line;
   });
-  const prompt = [shot.trim(), ...lines, style && `Style: ${style}`, "No text, subtitles, logos or watermarks in the picture."].filter(Boolean).join("\n");
+  const chosen = directionLines(d, { camera: /^Camera: /m.test(shot), light: /^Light: /m.test(shot), still: more.still });
+  const pace = more.still ? "" : pick("tempo", d.tempo)?.say;
+  const look = style && `Style: ${style}${chosen.length ? " Where this differs from the choices above, follow the choices above." : ""}`;
+  const prompt = [shot, ...chosen, pace, ...added.map((p, i) => USES[p.use](tag("Image", i + 1), p.name)), ...lines, look, !more.still && pick("sound", d.sound)?.say, "No text, subtitles, logos or watermarks in the picture."].filter(Boolean).join("\n");
   return { prompt, pictures: pictures.map((p) => p.fileKey), voices: voices.map((v) => v.fileKey) };
 }
 
@@ -60,9 +79,10 @@ export function namedIn(text: string, people: { id: string; name: string }[]) {
 
 /**
  * Cuts a scene into shots. A camera line starts a new shot; a shot that would run too long is cut before the next line.
- * Lighting carries over until it changes.
+ * Lighting carries over until it changes. `cap` comes from the chosen tempo.
  */
-export function cutScene(lines: ScriptLine[], people: { id: string; name: string }[], m: VideoModel, time: string): PlannedShot[] {
+export function cutScene(lines: ScriptLine[], people: { id: string; name: string }[], m: VideoModel, time: string, cap = Infinity): PlannedShot[] {
+  const longest = Math.min(m.maxSeconds, Math.max(cap, m.minSeconds));
   const cut: { camera: string; light: string; lines: ScriptLine[]; seconds: number }[] = [];
   let light = "";
   let now: (typeof cut)[number] | undefined;
@@ -80,7 +100,7 @@ export function cutScene(lines: ScriptLine[], people: { id: string; name: string
     }
     const s = lineSeconds(l);
     if (!now) start("");
-    else if (s && now.seconds && now.seconds + s > m.maxSeconds) start(now.camera);
+    else if (s && now.seconds && now.seconds + s > longest) start(now.camera);
     now!.lines.push(l);
     now!.seconds += s;
     now!.light ||= light;

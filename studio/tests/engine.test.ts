@@ -161,3 +161,57 @@ test("HappyWan is sent, followed and downloaded, and the key only goes to OpenRo
   assert.equal(s.status, "done", s.note);
   assert.equal(sent.length, 1);
 });
+
+test("a shot from Create sends its look and pictures, and its end can start the next one", async () => {
+  const { save } = await import("../src/lib/storage");
+  const { default: sharp } = await import("sharp");
+  const { endOf, getLibrary, removeUpload } = await import("../src/lib/library");
+  const jpg = await sharp({ create: { width: 480, height: 854, channels: 3, background: "#803010" } }).jpeg().toBuffer();
+  await save("pictures/look.jpg", jpg);
+  const clip = await (await import("../src/lib/video")).practiceClip(jpg, 2, false);
+  let body: { prompt?: string; input_references?: unknown[]; generate_audio?: boolean } = {};
+  globalThis.fetch = async (input, init) => {
+    if (init?.method === "POST") return (body = JSON.parse(String(init.body))), Response.json({ id: "job2" });
+    if (String(input).endsWith("/job2")) return Response.json({ status: "completed", unsigned_urls: ["https://openrouter.ai/api/v1/videos/job2/content?index=0"] });
+    return new Response(new Uint8Array(clip));
+  };
+  const id = await addShot("happywan", { maxTries: 1, direction: { genre: "noir", sound: "off" }, pictures: [{ fileKey: "pictures/look.jpg", name: "x", use: "look" }] });
+  await step(id);
+  assert.match(body.prompt!, /film noir/);
+  assert.match(body.prompt!, /mood from Image 1/);
+  assert.equal(body.input_references?.length, 1);
+  assert.equal(body.generate_audio, false);
+  const s = await step(id);
+  assert.equal(s.status, "done", s.note);
+  const { id: pic, picture } = await endOf(s.takeId!);
+  assert.equal(picture.use, "start");
+  const inside = (await getLibrary()).pictures.find((p) => p.id === pic)!;
+  assert.equal(inside.source, "frame");
+  await removeUpload(pic);
+  assert.ok(!(await getLibrary()).pictures.some((p) => p.id === pic));
+});
+
+test("pictures are booked one by one, and a refused one costs nothing", async () => {
+  const { makeStills, getLibrary } = await import("../src/lib/library");
+  const db = await m.db.getDb();
+  const spent = await m.settings.spentToday(db);
+  const { default: sharp } = await import("sharp");
+  const b64 = (await sharp({ create: { width: 540, height: 960, channels: 3, background: "#222" } }).png().toBuffer()).toString("base64");
+  let n = 0;
+  globalThis.fetch = async (_url, init) => {
+    assert.match(String(init?.body), /horror film/);
+    return ++n === 2 ? Response.json({ error: { message: "no" } }, { status: 400 }) : Response.json({ data: [{ b64_json: b64 }] });
+  };
+  const r = await makeStills({ prompt: "An empty hall.", ratio: "9:16", count: 3, seriesId: null, assetIds: [], direction: { genre: "horror", move: "push-in" }, pictures: [] });
+  assert.match(r.message, /^2 of 3/);
+  assert.ok(Math.abs((await m.settings.spentToday(db)) - spent - 0.02) < 1e-9);
+  assert.equal((await getLibrary()).pictures.filter((p) => p.source === "made").length, 2);
+});
+
+test("a suggested look can only use options the studio knows", async () => {
+  const { chooseLook } = await import("../src/lib/assistant");
+  await m.connections.saveKey("deepseek", "test-key-deepseek");
+  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify({ genre: "noir", lens: "made-up", palette: "candle", lighting: "moon", extra: 5 }) } }] });
+  const d = await chooseLook("He waits in the dark.", "");
+  assert.deepEqual([d.genre, d.lens, d.palette?.name, d.lighting?.name], ["noir", undefined, "Candle hall", "Moon through the room"]);
+});

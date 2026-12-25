@@ -1,5 +1,5 @@
 "use client";
-import { Broadcast, ChartBar, Flask, FilmSlate, MapPin, Plugs, SignOut, UsersThree } from "@phosphor-icons/react";
+import { Broadcast, ChartBar, Flask, FilmReel, FilmSlate, MapPin, Plugs, SignOut, UsersThree } from "@phosphor-icons/react";
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -7,6 +7,7 @@ import { signOut } from "@/lib/actions";
 
 const ITEMS = [
   { href: "/", label: "Live", icon: Broadcast },
+  { href: "/create", label: "Create", icon: FilmReel },
   { href: "/series", label: "Series", icon: FilmSlate, also: "/episodes" },
   { href: "/characters", label: "Characters", icon: UsersThree },
   { href: "/locations", label: "Locations", icon: MapPin },

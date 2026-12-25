@@ -6,13 +6,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { addScene, deleteEpisode, deleteScene, produceScene, saveEpisode, saveScene, writeScenes } from "@/lib/actions";
 import type { LineKind, ScriptLine } from "@/lib/db/schema";
+import { mergeDirection, TEMPOS, type Direction } from "@/lib/direction";
 import { MODELS, priceOf } from "@/lib/models";
 import { cutScene, pictureCount } from "@/lib/prompt";
 import { usd } from "@/lib/format";
+import { LookBar } from "./look";
 import { Field, Note, Sure, useAct } from "./ui";
 
 type Look = { id: string; name: string; type: "character" | "location"; locked: boolean; kinds: string[] };
-type Scene = { id: string; number: number; title: string; locationId: string | null; time: string; lines: ScriptLine[]; sent: { shots: number; done: number } | null };
+type Scene = { id: string; number: number; title: string; locationId: string | null; time: string; lines: ScriptLine[]; direction: Direction; sent: { shots: number; done: number } | null };
 type Episode = { id: string; number: number; title: string; hook: string; outline: string; cliffhanger: string; cast: string[] };
 
 const KINDS: { id: LineKind; label: string; tone: string; mark: string; hint: string }[] = [
@@ -24,7 +26,7 @@ const KINDS: { id: LineKind; label: string; tone: string; mark: string; hint: st
 ];
 const TIMES = ["Dawn", "Morning", "Day", "Dusk", "Night"];
 
-export function EpisodeEditor({ episode, scenes, assets, connected, paidOn, back }: { episode: Episode; scenes: Scene[]; assets: Look[]; connected: string[]; paidOn: boolean; back: string }) {
+export function EpisodeEditor({ episode, scenes, assets, connected, paidOn, back, look }: { look: Direction; episode: Episode; scenes: Scene[]; assets: Look[]; connected: string[]; paidOn: boolean; back: string }) {
   const { busy, run, note } = useAct();
   const router = useRouter();
   const people = assets.filter((a) => a.type === "character");
@@ -42,7 +44,7 @@ export function EpisodeEditor({ episode, scenes, assets, connected, paidOn, back
         <ul className="flex gap-3 text-[0.8125rem]" aria-label="Marks">{KINDS.filter((k) => k.mark).map((k) => <li key={k.id} className={clsx("rounded px-1.5 py-0.5", k.mark)}>{k.label}</li>)}</ul>
         {words > 0 && <p className="num ml-auto text-[0.8125rem] text-mute">{words} spoken words, about {Math.round(words / 2.4)} s of talking</p>}
       </div>
-      {scenes.map((s) => <SceneEditor key={s.id} scene={s} assets={assets} connected={connected} paidOn={paidOn} />)}
+      {scenes.map((s) => <SceneEditor key={s.id} look={look} scene={s} assets={assets} connected={connected} paidOn={paidOn} />)}
       {!scenes.length && <p className="panel mt-3 px-5 py-10 text-center text-soft">No scenes yet.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button className="btn" disabled={busy} onClick={() => run(() => addScene(episode.id))}><Plus size={16} aria-hidden /> Scene</button>
@@ -67,12 +69,12 @@ function Outline({ episode, people }: { episode: Episode; people: Look[] }) {
   );
 }
 
-function SceneEditor({ scene, assets, connected, paidOn }: { scene: Scene; assets: Look[]; connected: string[]; paidOn: boolean }) {
+function SceneEditor({ scene, assets, connected, paidOn, look }: { look: Direction; scene: Scene; assets: Look[]; connected: string[]; paidOn: boolean }) {
   const people = assets.filter((a) => a.type === "character");
   const places = assets.filter((a) => a.type === "location");
   const usable = MODELS.filter((m) => m.provider === "practice" || connected.includes(m.provider));
   const keys = useRef(scene.lines.length);
-  const [v, setV] = useState({ title: scene.title, locationId: scene.locationId, time: scene.time, lines: scene.lines.map((l, i) => ({ ...l, key: i })) });
+  const [v, setV] = useState({ title: scene.title, locationId: scene.locationId, time: scene.time, direction: scene.direction, lines: scene.lines.map((l, i) => ({ ...l, key: i })) });
   const [modelId, setModel] = useState(usable.at(1)?.id ?? "practice");
   const [saved, setSaved] = useState<"saved" | "saving" | string>("saved");
   const version = useRef(0);
@@ -100,7 +102,7 @@ function SceneEditor({ scene, assets, connected, paidOn }: { scene: Scene; asset
   const add = (kind: LineKind) => change((o) => ({ ...o, lines: [...o.lines, { kind, text: "", key: keys.current++ }] }));
 
   const model = MODELS.find((m) => m.id === modelId)!;
-  const shots = cutScene(v.lines, people, model, v.time);
+  const shots = cutScene(v.lines, people, model, v.time, TEMPOS.find((t) => t.id === mergeDirection(look, v.direction).tempo)?.cap);
   const inScene = assets.filter((a) => a.id === v.locationId || shots.some((s) => s.characterIds.includes(a.id)));
   const open = inScene.filter((a) => !a.locked);
   const total = shots.reduce((n, s) => n + priceOf(model, s.seconds, pictureCount(assets.filter((a) => a.id === v.locationId || s.characterIds.includes(a.id)), model.maxPictures)), 0);
@@ -115,6 +117,7 @@ function SceneEditor({ scene, assets, connected, paidOn }: { scene: Scene; asset
         <select aria-label="Time of day" className="field w-auto" value={v.time} onChange={(e) => change({ time: e.target.value })}>{[...new Set([...TIMES, v.time])].map((t) => <option key={t}>{t}</option>)}</select>
         <Sure disabled={busy} onSure={() => run(() => deleteScene(scene.id))}>Delete</Sure>
       </div>
+      <div className="border-b border-line p-3"><LookBar scope="scene" value={v.direction} from={{ name: "Series", direction: look }} onChange={(direction) => change({ direction })} /></div>
       <ol className="space-y-1.5 px-3 py-4 sm:px-5">
         {v.lines.map((l, i) => {
           const k = KINDS.find((x) => x.id === l.kind)!;

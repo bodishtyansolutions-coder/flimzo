@@ -1,10 +1,10 @@
 "use client";
-import { ArrowClockwise, Check, Pause, Play, Stop, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowRight, Check, Heart, Pause, Play, SlidersHorizontal, Stop, WarningCircle, X } from "@phosphor-icons/react";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { acceptShot, pauseAll, pauseShot, retryShot, stopShot, type Result } from "@/lib/actions";
+import { acceptShot, endOfClip, likeClip, pauseAll, pauseShot, retryShot, stopShot, type Result } from "@/lib/actions";
 import type { Live as Data, LiveShot } from "@/lib/live";
 import { usd } from "@/lib/format";
 import { Note } from "./ui";
@@ -158,14 +158,16 @@ export function Shot({ s, onOpen }: { s: LiveShot; onOpen: () => void }) {
 
 export function ShotSheet({ s, faceMin, onClose, ask }: { s: LiveShot; faceMin: number; onClose: () => void; ask: () => Promise<void> | void }) {
   const box = useRef<HTMLDialogElement>(null);
+  const router = useRouter();
   const [prompt, setPrompt] = useState(s.prompt);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   useEffect(() => box.current?.showModal(), []);
-  const run = async (work: () => Promise<Result>) => {
+  const run = async (work: () => Promise<Result>, done?: (r: Extract<Result, { ok: true }>) => void) => {
     setBusy(true);
     const r = await work().catch((): Result => ({ ok: false, error: "The studio could not be reached. Try again." }));
     setNote(r.ok ? null : { ok: false, text: r.error });
+    if (r.ok) done?.(r);
     await ask();
     setBusy(false);
   };
@@ -186,6 +188,7 @@ export function ShotSheet({ s, faceMin, onClose, ask }: { s: LiveShot; faceMin: 
           </div>
           <div><StateMark s={s} />{s.note && <p className="mt-1 text-soft">{s.note}</p>}</div>
           <p className="num text-soft">{s.model}, {s.seconds} s. Try {s.tries} of {s.maxTries}. {s.usd > 0 ? `${usd(s.usd)} so far.` : "Free so far."}</p>
+          {s.look.length > 0 && <p className="text-soft"><span className="label !mb-0.5">Look</span>{s.look.join(", ")}</p>}
           {s.faces.length > 0 && (
             <div>
               <h3 className="label">Same face as the locked character</h3>
@@ -198,6 +201,9 @@ export function ShotSheet({ s, faceMin, onClose, ask }: { s: LiveShot; faceMin: 
           <label className="block"><span className="label">What the shot shows</span><textarea className="field max-h-64" rows={7} value={prompt} readOnly={!ended} onChange={(e) => setPrompt(e.target.value)} /></label>
           <Note note={note} />
           <div className="mt-auto flex flex-wrap gap-2">
+            {s.takeId && s.video && <button className="btn" aria-pressed={s.liked} disabled={busy} onClick={() => run(() => likeClip(s.takeId!, !s.liked))}><Heart size={16} weight={s.liked ? "fill" : "regular"} aria-hidden /> {s.liked ? "Liked" : "Like"}</button>}
+            {s.takeId && s.video && <button className="btn" disabled={busy} onClick={() => run(() => endOfClip(s.takeId!), (r) => router.push(`/create?from=${s.id}&start=${r.id}`))}><ArrowRight size={16} aria-hidden /> Continue from the end</button>}
+            <button className="btn" onClick={() => router.push(`/create?from=${s.id}`)}><SlidersHorizontal size={16} aria-hidden /> Open in Create</button>
             {s.status === "needs_you" && s.video && <button className="btn btn-main" disabled={busy} onClick={() => run(() => acceptShot(s.id))}><Check size={16} weight="bold" aria-hidden /> Use this clip</button>}
             {ended && <button className="btn" disabled={busy} onClick={() => run(() => retryShot(s.id, prompt === s.prompt ? undefined : prompt))}><ArrowClockwise size={16} aria-hidden /> Make it again</button>}
             {s.status === "waiting" && <button className="btn" disabled={busy} onClick={() => run(() => pauseShot(s.id, !s.paused))}>{s.paused ? <Play size={16} weight="fill" aria-hidden /> : <Pause size={16} weight="fill" aria-hidden />} {s.paused ? "Resume" : "Pause"}</button>}

@@ -14,6 +14,12 @@ It only answers on this computer, not on the Wi-Fi. On a Mac you can also double
 
 Without any API key you can use the free **Practice** model. It shows your reference pictures with a slow zoom, so the whole flow can be tried without spending.
 
+## Create
+
+One box for one shot: write what happens, type `@` for a locked character or place, add pictures from the library, and send one to four versions. Film, framing, movement, camera, colour and light all start on **Auto**, which adds nothing to the prompt. A choice made for a series applies to its scenes, a scene can change it, and a camera or lighting line in the script wins over both.
+
+The options and the words they send live in `src/lib/direction.ts`. They belong to the studio, not to a model, so a new model can use all of them at once.
+
 ## Money
 
 - **Paid services are off** until you switch them on in Costs. The daily limit starts at $10.

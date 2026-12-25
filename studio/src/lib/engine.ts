@@ -27,7 +27,7 @@ export async function references(db: DB, ids: string[]): Promise<(Reference & { 
   });
 }
 
-async function styleOf(db: DB, seriesId: string | undefined) {
+export async function styleOf(db: DB, seriesId: string | undefined) {
   if (!seriesId) return "";
   const [s] = await db.select({ style: schema.series.style }).from(schema.series).where(eq(schema.series.id, seriesId));
   return s?.style ?? "";
@@ -53,8 +53,8 @@ async function jobFor(shot: Shot) {
   const m = getModel(shot.model);
   const refs = await references(db, shot.assetIds);
   const open = refs.filter((r) => !r.locked);
-  const text = writePrompt(shot.prompt, await styleOf(db, refs[0]?.seriesId), refs, m);
-  return { m, refs, open, job: { ...text, seconds: shot.seconds, ratio: shot.ratio } };
+  const text = writePrompt(shot.prompt, await styleOf(db, shot.seriesId ?? refs[0]?.seriesId), refs, m, { direction: shot.direction, pictures: shot.pictures });
+  return { m, refs, open, job: { ...text, seconds: shot.seconds, ratio: shot.ratio, silent: shot.direction.sound === "off" } };
 }
 
 async function send(shot: Shot) {

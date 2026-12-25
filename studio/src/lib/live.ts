@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "./db";
+import { ALL_KEYS, summary } from "./direction";
 import { getGpus, type Gpus } from "./gpu";
 import { getModel, MODELS } from "./models";
 import { dayStart, getLimits, spentToday, type Limits } from "./settings";
@@ -27,6 +28,9 @@ export type LiveShot = {
   faceScore: number | null;
   faces: { name: string; score: number | null }[];
   prompt: string;
+  takeId: string | null; // the take shown
+  liked: boolean;
+  look: string[]; // every choice that is not on Auto
 };
 export type ModelStats = { model: string; tries: number; good: number; seconds: number | null; usd: number };
 export type Live = {
@@ -39,7 +43,7 @@ export type Live = {
   gpus: Gpus;
 };
 
-export async function getShots(where?: { batchId?: string; kind?: "scene" | "test" }): Promise<LiveShot[]> {
+export async function getShots(where?: { batchId?: string; kind?: "scene" | "test" | "free" }): Promise<LiveShot[]> {
   const db = await getDb();
   const rows = await db
     .select({ shot: schema.shot, batch: schema.batch })
@@ -78,6 +82,9 @@ export async function getShots(where?: { batchId?: string; kind?: "scene" | "tes
       faceScore: show?.faceScore ?? null,
       faces: (show?.faces ?? []).map((f) => ({ name: f.name, score: f.score })),
       prompt: s.prompt,
+      takeId: show?.id ?? null,
+      liked: show?.liked ?? false,
+      look: summary(s.direction, ALL_KEYS),
     };
   });
 }

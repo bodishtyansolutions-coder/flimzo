@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { EpisodeEditor } from "@/components/episode";
 import { getDb, schema } from "@/lib/db";
+import { PresetsProvider } from "@/components/look";
+import { getPresets } from "@/lib/library";
 import { getLimits } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Script" };
@@ -27,10 +29,11 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
     ? await db.select({ sceneId: schema.batch.sceneId, n: sql<number>`count(*)::int`, done: sql<number>`(count(*) filter (where ${schema.shot.status} = 'done'))::int` }).from(schema.shot).innerJoin(schema.batch, eq(schema.batch.id, schema.shot.batchId)).where(and(inArray(schema.batch.sceneId, scenes.map((s) => s.id)))).groupBy(schema.batch.sceneId)
     : [];
   return (
-    <>
+    <PresetsProvider value={await getPresets()}>
       <Link href={`/series/${series.id}?season=${season.number}`} className="text-soft hover:text-white">← {series.title}, season {season.number}</Link>
       <EpisodeEditor
         key={episode.id}
+        look={series.direction}
         episode={{ ...episode, cast: cast.map((c) => c.assetId) }}
         back={`/series/${series.id}?season=${season.number}`}
         scenes={scenes.map((s) => { const x = sent.find((b) => b.sceneId === s.id); return { ...s, sent: x ? { shots: Number(x.n), done: Number(x.done) } : null }; })}
@@ -38,6 +41,6 @@ export default async function EpisodePage({ params }: { params: Promise<{ id: st
         connected={connected}
         paidOn={(await getLimits()).paidOn}
       />
-    </>
+    </PresetsProvider>
   );
 }

@@ -1,3 +1,4 @@
+import type { Direction, Lighting, Palette } from "../direction";
 import { boolean, doublePrecision, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 /** Everything lives in its own Postgres schema, apart from the public Flimza site. */
@@ -43,6 +44,7 @@ export const series = studio.table("series", {
   story: text("story").notNull().default(""),
   style: text("style").notNull().default(""), // one fixed line added to every shot
   rules: text("rules").notNull().default(""),
+  direction: jsonb("direction").$type<Direction>().notNull().default({}), // the look every scene starts from
   createdAt: at("created_at").notNull().defaultNow(),
 });
 
@@ -131,20 +133,24 @@ export const scene = studio.table(
     locationId: text("location_id").references(() => asset.id, { onDelete: "set null" }),
     time: text("time").notNull().default("Night"),
     lines: jsonb("lines").$type<ScriptLine[]>().notNull().default([]),
+    direction: jsonb("direction").$type<Direction>().notNull().default({}),
   },
   (t) => [index("scene_episode_idx").on(t.episodeId, t.number)],
 );
 
-/** A group of shots sent to production together: a scene, or a model test. */
+/** A group of shots sent to production together: a scene, a model test, or a free shot from Create. */
 export const batch = studio.table("batch", {
   id: text("id").primaryKey(),
-  kind: text("kind").$type<"scene" | "test">().notNull(),
+  kind: text("kind").$type<"scene" | "test" | "free">().notNull(),
   title: text("title").notNull(),
   sceneId: text("scene_id").references(() => scene.id, { onDelete: "set null" }),
   createdAt: at("created_at").notNull().defaultNow(),
 });
 
 export type ShotStatus = "waiting" | "sending" | "rendering" | "checking" | "done" | "needs_you" | "failed" | "stopped";
+
+/** A picture added to one shot, and what the model should take from it. */
+export type ShotPicture = { fileKey: string; name: string; use: "start" | "look" | "object" | "place" | "pose" };
 
 export const shot = studio.table(
   "shot",
@@ -157,6 +163,9 @@ export const shot = studio.table(
     seconds: integer("seconds").notNull(),
     ratio: text("ratio").notNull().default("9:16"),
     assetIds: jsonb("asset_ids").$type<string[]>().notNull().default([]),
+    seriesId: text("series_id"), // whose picture style it follows, when it has no characters
+    direction: jsonb("direction").$type<Direction>().notNull().default({}), // series, scene and shot choices together
+    pictures: jsonb("pictures").$type<ShotPicture[]>().notNull().default([]),
     status: text("status").$type<ShotStatus>().notNull().default("waiting"),
     note: text("note").notNull().default(""), // why it waits, failed or needs a look
     paused: boolean("paused").notNull().default(false),
@@ -188,11 +197,35 @@ export const take = studio.table(
     faceScore: doublePrecision("face_score"),
     faces: jsonb("faces").$type<{ assetId: string; name: string; score: number | null }[]>().notNull().default([]),
     error: text("error").notNull().default(""),
+    liked: boolean("liked").notNull().default(false),
     startedAt: at("started_at").notNull().defaultNow(),
     finishedAt: at("finished_at"),
   },
   (t) => [index("take_shot_idx").on(t.shotId), index("take_started_idx").on(t.startedAt)],
 );
+
+/** Pictures in the library that belong to no character: uploads, made pictures, and frames taken from clips. */
+export const picture = studio.table(
+  "picture",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    source: text("source").$type<"upload" | "made" | "frame">().notNull(),
+    fileKey: text("file_key").notNull(),
+    faceScore: doublePrecision("face_score"), // made pictures of locked characters
+    liked: boolean("liked").notNull().default(false),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("picture_created_idx").on(t.createdAt)],
+);
+
+/** Your own colour palettes and light setups. */
+export const preset = studio.table("preset", {
+  id: text("id").primaryKey(),
+  kind: text("kind").$type<"palette" | "lighting">().notNull(),
+  value: jsonb("value").$type<Palette | Lighting>().notNull(),
+  createdAt: at("created_at").notNull().defaultNow(),
+});
 
 /** Every amount the studio spends, at list price. */
 export const spend = studio.table(

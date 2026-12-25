@@ -9,6 +9,7 @@ export const maxDuration = 300;
 export async function GET(req: Request) {
   if (!(await signedIn())) return Response.json({ error: "Sign in" }, { status: 401 });
   after(() => tick().catch((e) => console.error("tick", e)));
-  const body = new URL(req.url).searchParams.get("only") === "test" ? { shots: await getShots({ kind: "test" }) } : await getLive();
+  const only = new URL(req.url).searchParams.get("only");
+  const body = only === "test" || only === "free" ? { shots: await getShots({ kind: only }) } : await getLive();
   return Response.json(body, { headers: { "cache-control": "no-store" } });
 }

@@ -4,7 +4,7 @@ import type { VideoModel } from "./models";
 import { linkFor, load } from "./storage";
 import { practiceClip } from "./video";
 
-export type Job = { prompt: string; seconds: number; ratio: string; pictures: string[]; voices: string[] };
+export type Job = { prompt: string; seconds: number; ratio: string; pictures: string[]; voices: string[]; silent?: boolean };
 export type Progress =
   | { state: "running"; progress: number | null }
   | { state: "done"; video: Buffer }
@@ -136,7 +136,7 @@ const openrouter: Adapter = {
       duration: job.seconds,
       resolution: m.resolution,
       aspect_ratio: job.ratio,
-      generate_audio: true,
+      generate_audio: !job.silent,
       ...(pictures.length ? { input_references: pictures.map((url) => ({ type: "image_url", image_url: { url } })) } : {}),
     });
     const id = str(get(data, "id"));

@@ -8,17 +8,20 @@ import * as assistant from "./assistant";
 import { allowAttempt, assertOwner, clearAttempts, endSession, startSession } from "./auth";
 import * as connections from "./connections";
 import { getDb, newId, schema } from "./db";
-import type { ScriptLine } from "./db/schema";
+import type { ScriptLine, ShotPicture } from "./db/schema";
+import { mergeDirection, TEMPOS, type Direction } from "./direction";
+import { directionShape, lightingShape, paletteShape } from "./direction-schema";
 import { references } from "./engine";
+import * as library from "./library";
 import { clampSeconds, getModel, MODELS, PROVIDERS } from "./models";
 import { cutScene } from "./prompt";
 import { checkPassword, hashPassword, sameText } from "./secret";
 import { getLimits, saveLimits } from "./settings";
 
-export type Result = { ok: true; id?: string; message?: string } | { ok: false; error: string };
+export type Result = { ok: true; id?: string; message?: string; direction?: Direction; picture?: ShotPicture } | { ok: false; error: string };
 
 /** Runs an action for the signed-in owner and turns problems into a sentence for the screen. */
-async function act(work: () => Promise<{ id?: string; message?: string } | void>): Promise<Result> {
+async function act(work: () => Promise<{ id?: string; message?: string; direction?: Direction; picture?: ShotPicture } | void>): Promise<Result> {
   try {
     await assertOwner();
     const r = await work();
@@ -83,7 +86,7 @@ const limits = z.object({ paidOn: z.boolean(), dayUsd: z.number().min(0).max(100
 export const setLimits = async (value: z.infer<typeof limits>) => act(() => saveLimits(limits.parse(value)));
 
 // ── Series, seasons, episodes ──────────────────────────────
-const seriesFields = z.object({ title: text(120).min(1), motto: text(200), logline: text(600), story: text(8000), style: text(600), rules: text(2000) });
+const seriesFields = z.object({ title: text(120).min(1), motto: text(200), logline: text(600), story: text(8000), style: text(600), rules: text(2000), direction: directionShape });
 export const createSeries = async (title: string) =>
   act(async () => {
     const db = await getDb();
@@ -127,7 +130,7 @@ export const planEpisodes = async (seasonId: string, count: number) => act(() =>
 
 // ── Script ─────────────────────────────────────────────────
 const lines = z.array(z.object({ kind: z.enum(["action", "dialogue", "performance", "lighting", "camera"]), text: z.string().max(1000), characterId: id.optional() })).max(120);
-const sceneFields = z.object({ title: text(120), locationId: id.nullable(), time: text(40).min(1), lines });
+const sceneFields = z.object({ title: text(120), locationId: id.nullable(), time: text(40).min(1), lines, direction: directionShape });
 export const addScene = async (episodeId: string) =>
   act(async () => {
     const db = await getDb();
@@ -168,22 +171,26 @@ export const produceScene = async (sceneId: string, modelId: string) =>
   act(async () => {
     const db = await getDb();
     const [row] = await db
-      .select({ scene: schema.scene, episode: schema.episode, season: schema.season })
+      .select({ scene: schema.scene, episode: schema.episode, season: schema.season, look: schema.series.direction })
       .from(schema.scene)
       .innerJoin(schema.episode, eq(schema.episode.id, schema.scene.episodeId))
       .innerJoin(schema.season, eq(schema.season.id, schema.episode.seasonId))
+      .innerJoin(schema.series, eq(schema.series.id, schema.season.seriesId))
       .where(eq(schema.scene.id, id.parse(sceneId)));
     if (!row) throw new Error("Save the scene first");
     const m = getModel(modelId);
     const people = await db.select({ id: schema.asset.id, name: schema.asset.name }).from(schema.asset).where(and(eq(schema.asset.seriesId, row.season.seriesId), eq(schema.asset.type, "character")));
-    const shots = cutScene(row.scene.lines as ScriptLine[], people, m, row.scene.time);
+    const { tempo, ...look } = mergeDirection(row.look, row.scene.direction);
+    // the tempo decides where the script is cut, so each piece is one take
+    const direction: Direction = { ...look, tempo: "one-take" };
+    const shots = cutScene(row.scene.lines as ScriptLine[], people, m, row.scene.time, TEMPOS.find((t) => t.id === tempo)?.cap);
     if (!shots.length) throw new Error("The scene has no lines yet");
     await mustBeLocked([...new Set([...shots.flatMap((s) => s.characterIds), ...(row.scene.locationId ? [row.scene.locationId] : [])])]);
     const { tries } = await getLimits();
     const batchId = newId("bat");
     await db.transaction(async (tx) => {
       await tx.insert(schema.batch).values({ id: batchId, kind: "scene", sceneId, title: `S${row.season.number} E${row.episode.number}, scene ${row.scene.number}` });
-      await tx.insert(schema.shot).values(shots.map((s, i) => ({ id: newId("shot"), batchId, number: i + 1, prompt: s.prompt, seconds: s.seconds, model: m.id, maxTries: tries, assetIds: [...s.characterIds, ...(row.scene.locationId ? [row.scene.locationId] : [])] })));
+      await tx.insert(schema.shot).values(shots.map((s, i) => ({ id: newId("shot"), batchId, number: i + 1, prompt: s.prompt, direction, seriesId: row.season.seriesId, seconds: s.seconds, model: m.id, maxTries: tries, assetIds: [...s.characterIds, ...(row.scene.locationId ? [row.scene.locationId] : [])] })));
     });
     return { id: batchId, message: `${shots.length} ${shots.length === 1 ? "shot" : "shots"} sent to production` };
   });
@@ -203,6 +210,67 @@ export const startTest = async (v: z.infer<typeof test>) =>
     });
     return { id: batchId };
   });
+
+const shotPicture = z.object({ fileKey: z.string().regex(/^(pictures|posters)\/[a-z0-9_-]+\.jpg$/i), name: z.string().trim().max(120), use: z.enum(["start", "look", "object", "place", "pose"]) });
+const create = z.object({ prompt: text(4000).min(5), seriesId: id.nullable(), model: z.string(), seconds: z.number().int().min(1).max(60), ratio: z.enum(["9:16", "16:9", "1:1"]), count: z.number().int().min(1).max(4), assetIds: z.array(id).max(8), pictures: z.array(shotPicture).max(12), direction: directionShape });
+export type CreateInput = z.input<typeof create>;
+
+async function fullLook(seriesId: string | null, direction: Direction) {
+  if (!seriesId) return direction;
+  const [s] = await (await getDb()).select({ look: schema.series.direction }).from(schema.series).where(eq(schema.series.id, seriesId));
+  return mergeDirection(s?.look, direction);
+}
+
+/** One to four versions of one shot, one try each, so the price on the button is the price. */
+export const createShot = async (v: CreateInput) =>
+  act(async () => {
+    const c = create.parse(v);
+    const m = getModel(c.model);
+    if (c.pictures.filter((p) => p.use === "start").length > 1) throw new Error("Only one picture can be the first frame");
+    if (c.pictures.length + c.assetIds.length > m.maxPictures) throw new Error(`${m.name} takes ${m.maxPictures} pictures at most. Remove some.`);
+    await mustBeLocked(c.assetIds);
+    const direction = await fullLook(c.seriesId, c.direction);
+    const db = await getDb();
+    const batchId = newId("bat");
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.batch).values({ id: batchId, kind: "free", title: c.prompt.replace(/@/g, "").slice(0, 80) });
+      await tx.insert(schema.shot).values(Array.from({ length: c.count }, (_, i) => ({ id: newId("shot"), batchId, number: i + 1, prompt: c.prompt, model: m.id, seconds: clampSeconds(m, c.seconds), ratio: c.ratio, assetIds: c.assetIds, seriesId: c.seriesId, pictures: c.pictures, direction, maxTries: 1 })));
+    });
+    return { id: batchId };
+  });
+
+/** Pictures of the shot first, for one cent each, before paying for a clip. */
+export const createStills = async (v: CreateInput) =>
+  act(async () => {
+    const c = create.parse(v);
+    await mustBeLocked(c.assetIds);
+    return library.makeStills({ ...c, direction: await fullLook(c.seriesId, c.direction) });
+  });
+
+export const chooseLook = async (shot: string, seriesId: string | null) =>
+  act(async () => {
+    const [s] = seriesId ? await (await getDb()).select().from(schema.series).where(eq(schema.series.id, id.parse(seriesId))) : [];
+    const direction = await assistant.chooseLook(text(4000).min(5).parse(shot), s ? `SERIES: ${s.title}. ${s.logline} ${s.style}` : "");
+    return { direction };
+  });
+
+export const saveLook = async (seriesId: string, direction: Direction) => act(async () => void (await (await getDb()).update(schema.series).set({ direction: directionShape.parse(direction) }).where(eq(schema.series.id, id.parse(seriesId)))));
+
+// ── Library and presets ────────────────────────────────────
+export const likeClip = async (takeId: string, liked: boolean) => act(async () => void (await (await getDb()).update(schema.take).set({ liked: z.boolean().parse(liked) }).where(eq(schema.take.id, id.parse(takeId)))));
+export const likePicture = async (pictureId: string, liked: boolean) => act(async () => void (await (await getDb()).update(schema.picture).set({ liked: z.boolean().parse(liked) }).where(eq(schema.picture.id, id.parse(pictureId)))));
+export const removeUpload = async (pictureId: string) => act(() => library.removeUpload(id.parse(pictureId)));
+/** Keeps the last frame of a clip as a picture, to start the next shot from. */
+export const endOfClip = async (takeId: string) => act(() => library.endOf(id.parse(takeId)));
+
+export const savePreset = async (kind: "palette" | "lighting", value: unknown) =>
+  act(async () => {
+    const pid = newId("own");
+    const v = kind === "palette" ? paletteShape.parse({ ...(value as object), id: pid }) : lightingShape.parse({ ...(value as object), id: pid });
+    await (await getDb()).insert(schema.preset).values({ id: pid, kind: z.enum(["palette", "lighting"]).parse(kind), value: v });
+    return { id: pid };
+  });
+export const removePreset = async (pid: string) => act(async () => void (await (await getDb()).delete(schema.preset).where(eq(schema.preset.id, id.parse(pid)))));
 
 export const pauseAll = async (paused: boolean) => act(async () => void (await (await getDb()).update(schema.shot).set({ paused }).where(eq(schema.shot.status, "waiting"))));
 export const pauseShot = async (shotId: string, paused: boolean) => act(async () => void (await (await getDb()).update(schema.shot).set({ paused }).where(eq(schema.shot.id, id.parse(shotId)))));

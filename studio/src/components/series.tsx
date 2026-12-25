@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { addEpisode, addSeason, createSeries, planEpisodes, saveSeason, saveSeries } from "@/lib/actions";
+import type { Direction } from "@/lib/direction";
+import { LookBar } from "./look";
 import { Field, Note, useAct } from "./ui";
 
 export function NewSeries() {
@@ -21,7 +23,7 @@ export function NewSeries() {
   );
 }
 
-type Series = { id: string; title: string; motto: string; logline: string; story: string; style: string; rules: string };
+type Series = { id: string; title: string; motto: string; logline: string; story: string; style: string; rules: string; direction: Direction };
 type Season = { id: string; number: number; title: string; tagline: string; summary: string; twist: string; planned: number };
 type Episode = { id: string; number: number; title: string; hook: string; outline: string; cliffhanger: string; cast: string[]; scenes: number };
 type Look = { id: string; name: string; type: "character" | "location" };
@@ -87,14 +89,15 @@ function Presence({ people, episodes }: { people: Look[]; episodes: Episode[] })
 }
 
 function StoryForm({ series }: { series: Series }) {
-  const { id, title, motto, logline, story, style, rules } = series;
-  const [v, setV] = useState({ title, motto, logline, story, style, rules });
+  const { id, title, motto, logline, story, style, rules, direction } = series;
+  const [v, setV] = useState({ title, motto, logline, story, style, rules, direction });
   const { busy, run, note } = useAct();
-  const set = (k: keyof typeof v) => (x: string) => setV((o) => ({ ...o, [k]: x }));
+  const set = (k: Exclude<keyof typeof v, "direction">) => (x: string) => setV((o) => ({ ...o, [k]: x }));
   return (
     <form className="mt-4 grid gap-4 lg:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run(() => saveSeries(id, v), undefined, "Saved"); }}>
       <Field label="Title" value={v.title} onChange={set("title")} /><Field label="Motto" value={v.motto} onChange={set("motto")} />
       <Field label="In one or two sentences" value={v.logline} onChange={set("logline")} rows={3} /><Field label="Picture style, added to every shot" value={v.style} onChange={set("style")} rows={3} />
+      <div className="lg:col-span-2"><p className="label">Look every scene starts from</p><LookBar scope="scene" value={v.direction} onChange={(d) => setV((o) => ({ ...o, direction: d }))} /></div>
       <Field label="The whole story" value={v.story} onChange={set("story")} rows={6} /><Field label="Rules of this world" value={v.rules} onChange={set("rules")} rows={6} />
       <div className="flex items-center gap-3"><button className="btn btn-main" disabled={busy}>Save</button><Note note={note} /></div>
     </form>

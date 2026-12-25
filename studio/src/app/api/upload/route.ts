@@ -1,10 +1,11 @@
 import { signedIn } from "@/lib/auth";
 import { addPicture, setVoice } from "@/lib/assets";
+import { addUpload } from "@/lib/library";
 
 export const maxDuration = 60;
 const MAX = 15 * 1024 * 1024;
 
-/** One picture or voice sample for a character or location. Body = the file. */
+/** One picture or voice sample for a character or location, or a picture for the library. Body = the file. */
 export async function PUT(req: Request) {
   if (!(await signedIn())) return Response.json({ error: "Please sign in again" }, { status: 401 });
   // browsers send this header themselves; it stops other websites from uploading in your name
@@ -15,7 +16,8 @@ export async function PUT(req: Request) {
   if (body.length > MAX) return Response.json({ error: "The file is too big. The limit is 15 MB" }, { status: 413 });
   try {
     const id = q.get("asset") ?? "";
-    if (q.get("kind") === "voice") await setVoice(id, body);
+    if (q.has("library")) await addUpload(q.get("library") ?? "", body);
+    else if (q.get("kind") === "voice") await setVoice(id, body);
     else await addPicture(id, q.get("kind") ?? "", body);
     return Response.json({ ok: true });
   } catch (e) {

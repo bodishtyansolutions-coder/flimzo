@@ -43,6 +43,18 @@ export function framesOf(video: Buffer, count = 5): Promise<Buffer[]> {
   });
 }
 
+/** The very last picture of a clip. */
+export function lastFrameOf(video: Buffer): Promise<Buffer> {
+  return inTemp(async (dir) => {
+    const file = path.join(dir, "in.mp4");
+    const out = path.join(dir, "last.jpg");
+    await fs.writeFile(file, video);
+    // every frame of the last second overwrites the one before, so the last one stays
+    await ffmpeg(["-sseof", "-1", "-i", file, "-update", "1", "-q:v", "2", out]);
+    return fs.readFile(out);
+  });
+}
+
 /** The free practice clip: a slow zoom over one of the reference pictures. */
 export function practiceClip(picture: Buffer | null, seconds: number, wide: boolean): Promise<Buffer> {
   const [w, h] = wide ? [854, 480] : [480, 854];

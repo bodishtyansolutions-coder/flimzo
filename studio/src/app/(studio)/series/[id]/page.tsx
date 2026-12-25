@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { asc, eq, inArray } from "drizzle-orm";
 import { SeriesPlan } from "@/components/series";
+import { PresetsProvider } from "@/components/look";
+import { getPresets } from "@/lib/library";
 import { getDb, schema } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Series plan" };
@@ -21,7 +23,7 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
   const assets = await db.select({ id: schema.asset.id, name: schema.asset.name, type: schema.asset.type }).from(schema.asset).where(eq(schema.asset.seriesId, s.id)).orderBy(asc(schema.asset.createdAt));
   const [writer] = await db.select().from(schema.connection).where(eq(schema.connection.provider, "deepseek"));
   return (
-    <>
+    <PresetsProvider value={await getPresets()}>
       <Link href="/series" className="text-soft hover:text-white">← Series</Link>
       <SeriesPlan
         key={s.id}
@@ -32,6 +34,6 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
         assets={assets}
         canWrite={writer?.status === "ok"}
       />
-    </>
+    </PresetsProvider>
   );
 }
