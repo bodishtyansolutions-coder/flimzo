@@ -5,6 +5,7 @@ import { setLanguage, setParental } from "@/lib/account";
 import { openCookieSettings } from "@/lib/consent";
 import { Section, Toggle, Saved } from "./ui";
 import { cn } from "@/lib/utils";
+import { SUBTITLE_LANGUAGES, languageName, matchTrack } from "@/lib/languages";
 
 type P = {
   autoplayNext: boolean;
@@ -24,12 +25,17 @@ const LANGS: [string, string][] = [
   ["en", "English"], ["es", "Español"], ["pt", "Português"], ["fr", "Français"], ["de", "Deutsch"],
   ["it", "Italiano"], ["ro", "Română"], ["tr", "Türkçe"], ["ja", "日本語"], ["ko", "한국어"],
 ];
+const subtitleLangs = (current: string): [string, string][] => {
+  const list = SUBTITLE_LANGUAGES.map((l): [string, string] => [l.code, l.name]);
+  return list.some(([c]) => c === current) ? list : [...list, [current, languageName(current)]];
+};
 const RATINGS: [string, string][] = [
   ["7+", "Kids · 7+"], ["13+", "Teens · 13+"], ["16+", "Older teens · 16+"], ["18+", "Everything · 18+"],
 ];
 
 export function SettingsForms(init: P) {
-  const [p, setP] = useState(init);
+  // "pt" saved before the list had "pt-BR" shows as "pt-BR"
+  const [p, setP] = useState(() => ({ ...init, subtitleLanguage: matchTrack(SUBTITLE_LANGUAGES.map((l) => ({ lang: l.code })), init.subtitleLanguage)?.lang ?? init.subtitleLanguage }));
   const [saved, setSaved] = useState<string | null>(null);
   const flash = (k: string) => {
     setSaved(k);
@@ -62,18 +68,18 @@ export function SettingsForms(init: P) {
                 value={p[k]}
                 onChange={async (e) => {
                   const val = e.target.value;
-                  setP((x) => ({ ...x, [k]: val }));
+                  setP((x) => ({ ...x, [k]: val, ...(k === "subtitleLanguage" ? { subtitles: true } : {}) }));
                   if ((await setLanguage(k, val)).ok) flash("lang");
                 }}
                 className="input-line mt-2 appearance-none"
               >
-                {LANGS.map(([c, n]) => <option key={c} value={c} className="bg-black">{n}</option>)}
+                {(k === "language" ? LANGS : subtitleLangs(p.subtitleLanguage)).map(([c, n]) => <option key={c} value={c} className="bg-black">{n}</option>)}
               </select>
             </label>
           ))}
         </div>
         <p className="mt-3 flex justify-between text-xs text-white/40">
-          <span>More languages for subtitles are added as series get translated.</span>
+          <span>You can also switch subtitles while you watch. If an episode isn&apos;t translated yet, you see its original language.</span>
           <Saved show={saved === "lang"} />
         </p>
       </Section>

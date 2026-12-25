@@ -43,13 +43,26 @@ export async function saveUpload(kind: UploadKind, name: string, type: string, b
       duplex: "half",
     });
     if (!res.ok) throw new Error(`Storage upload failed (${res.status})`);
-    return `${SB_URL}/storage/v1/object/public/${SB_BUCKET}/${key}`;
+    return publicUrl(key);
   }
   const file = path.join(LOCAL_ROOT, key);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   await pipeline(Readable.fromWeb(body as never), fs.createWriteStream(file));
   return `/media/${key}`;
 }
+
+/** Files the studio uploads itself, straight to Supabase Storage: a one-time link that only accepts this file. */
+export async function uploadTarget(kind: UploadKind, name: string, type: string) {
+  if (storageMode !== "supabase") throw new Error("Supabase Storage isn't connected to the site");
+  const key = `${kind}/${new Date().toISOString().slice(0, 7)}/${safeName(name)}`;
+  const res = await fetch(`${SB_URL}/storage/v1/object/upload/sign/${SB_BUCKET}/${key}`, { method: "POST", headers: { authorization: `Bearer ${SB_KEY}`, "content-type": "application/json" }, body: "{}" });
+  if (!res.ok) throw new Error(`Storage refused the upload link (${res.status})`);
+  const { url } = (await res.json()) as { url: string };
+  return { uploadUrl: `${SB_URL}/storage/v1${url}`, method: "PUT" as const, headers: { "content-type": type }, url: publicUrl(key) };
+}
+const publicUrl = (key: string) => `${SB_URL}/storage/v1/object/public/${SB_BUCKET}/${key}`;
+/** True for a link to a file of this kind in our own storage. */
+export const isStored = (url: string, kind: UploadKind) => storageMode === "supabase" && url.startsWith(publicUrl(`${kind}/`)) && !url.includes("..");
 
 export function localFile(rel: string) {
   const file = path.normalize(path.join(LOCAL_ROOT, rel));

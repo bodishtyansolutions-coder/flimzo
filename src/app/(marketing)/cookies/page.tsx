@@ -9,6 +9,7 @@ export default function Cookies() {
       <h2>Strictly necessary</h2>
       <ul>
         <li><b>Session cookies</b> keep you signed in and protect your account.</li>
+        <li><b>Subtitle choice</b> (flz_subtitles, in local storage) remembers the subtitle language you picked in the player.</li>
         <li><b>Support cookie</b> (flz_guest) remembers your help conversation if you are not signed in.</li>
         <li><b>Payment cookies</b> set by Stripe during checkout to prevent fraud.</li>
       </ul>

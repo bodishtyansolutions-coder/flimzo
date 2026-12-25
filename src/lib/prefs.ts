@@ -9,7 +9,7 @@ export const maturityRank = (m: string) => Math.max(0, MATURITY.indexOf(m as (ty
 export const DEFAULT_PREFS = {
   autoplayNext: true,
   autoplayPreviews: true,
-  subtitles: false,
+  subtitles: null as boolean | null,
   dataSaver: false,
   emailNewEpisodes: true,
   emailOffers: false,

@@ -7,6 +7,7 @@ import { getViewer } from "./session";
 import { stripe } from "./stripe";
 import { MATURITY, hashPin, pinPassToken } from "./prefs";
 import { tooMany } from "./rate-limit";
+import { SUBTITLE_LANGUAGES, normalizeLang } from "./languages";
 
 type R = { ok: true } | { ok: false; error: string };
 const LANGS = ["en", "es", "pt", "fr", "de", "it", "ro", "tr", "ja", "ko"];
@@ -19,9 +20,21 @@ async function upsert(userId: string, set: Partial<typeof s.prefs.$inferInsert>)
 export async function setLanguage(kind: "language" | "subtitleLanguage", lang: string): Promise<R> {
   const v = await getViewer();
   if (!v) return { ok: false, error: "Log in first" };
-  if (!LANGS.includes(lang)) return { ok: false, error: "Unsupported language" };
-  await upsert(v.id, { [kind]: lang });
+  const known = kind === "language" ? LANGS.includes(lang) : SUBTITLE_LANGUAGES.some((l) => l.code === lang);
+  if (!known) return { ok: false, error: "Unsupported language" };
+  // picking a subtitle language also turns subtitles on
+  await upsert(v.id, kind === "subtitleLanguage" ? { subtitleLanguage: lang, subtitles: true } : { language: lang });
   revalidatePath("/account/settings");
+  return { ok: true };
+}
+
+/** The choice made in the player. An episode can carry languages that aren't in the Settings list. */
+export async function setSubtitles(on: boolean, lang: string): Promise<R> {
+  const v = await getViewer();
+  if (!v) return { ok: false, error: "Log in first" };
+  const tag = normalizeLang(String(lang).slice(0, 20));
+  if (typeof on !== "boolean" || !tag) return { ok: false, error: "Unsupported language" };
+  await upsert(v.id, { subtitles: on, subtitleLanguage: tag });
   return { ok: true };
 }
 

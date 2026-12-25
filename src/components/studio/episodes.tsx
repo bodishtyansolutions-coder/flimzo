@@ -6,9 +6,11 @@ import { addEpisodes, deleteEpisodes, renumberEpisodes, scheduleDrip, updateEpis
 import { uploadFile, videoDuration } from "./upload";
 import { AssetField } from "./asset-field";
 import { Panel, Field, inputCls, useFlash, Flash } from "./ui";
+import { SubtitleFiles } from "./subtitles";
 import { cn, formatDuration } from "@/lib/utils";
+import type { SubtitleTrack } from "@/lib/languages";
 
-export type Ep = { id: string; number: number; title: string; durationSec: number; videoUrl: string; thumbnail: string | null; synopsis: string; subtitleUrl: string | null; status: string; releaseAt: string | null; views: number };
+export type Ep = { id: string; number: number; title: string; durationSec: number; videoUrl: string; thumbnail: string | null; synopsis: string; subtitles: SubtitleTrack[]; status: string; releaseAt: string | null; views: number };
 const local = (iso: string | null) => (iso ? new Date(+new Date(iso) - new Date(iso).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "");
 
 export function EpisodesManager({ seriesId, slug, episodes, freeEpisodes }: { seriesId: string; slug: string; episodes: Ep[]; freeEpisodes: number }) {
@@ -128,7 +130,7 @@ export function EpisodesManager({ seriesId, slug, episodes, freeEpisodes }: { se
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-medium">{e.title}</p>
-                    <p className="text-xs text-white/45">{formatDuration(e.durationSec)} · {e.views.toLocaleString()} plays{e.number <= freeEpisodes ? " · free" : ""}</p>
+                    <p className="text-xs text-white/45">{formatDuration(e.durationSec)} · {e.views.toLocaleString()} plays{e.number <= freeEpisodes ? " · free" : ""}{e.subtitles.length > 0 && ` · subtitles in ${e.subtitles.length} ${e.subtitles.length === 1 ? "language" : "languages"}`}</p>
                   </div>
                   <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", state[1])}>{state[0]}</span>
                   <a href={`/watch/${slug}/${e.number}`} target="_blank" className="grid size-8 place-items-center rounded-lg text-white/50 hover:bg-white/5 hover:text-white" aria-label={`Watch episode ${e.number}`}><Play size={15} /></a>
@@ -184,7 +186,7 @@ function AddByLink({ seriesId, next, onDone }: { seriesId: string; next: number;
 }
 
 function EditEpisode({ e, onDone }: { e: Ep; onDone: (m: { ok: boolean; t: string }) => void }) {
-  const [v, setV] = useState({ number: e.number, title: e.title, durationSec: e.durationSec, synopsis: e.synopsis, videoUrl: e.videoUrl, thumbnail: e.thumbnail ?? "", subtitleUrl: e.subtitleUrl ?? "", status: e.status as "draft" | "published", releaseAt: local(e.releaseAt) });
+  const [v, setV] = useState({ number: e.number, title: e.title, durationSec: e.durationSec, synopsis: e.synopsis, videoUrl: e.videoUrl, thumbnail: e.thumbnail ?? "", subtitles: e.subtitles, status: e.status as "draft" | "published", releaseAt: local(e.releaseAt) });
   const [pending, start] = useTransition();
   return (
     <div className="mb-3 rounded-[14px] border border-white/10 bg-white/[0.02] p-4">
@@ -201,15 +203,7 @@ function EditEpisode({ e, onDone }: { e: Ep; onDone: (m: { ok: boolean; t: strin
             </select>
           </Field>
           <Field label="Release at" hint="empty = now" className="sm:col-span-2"><input type="datetime-local" value={v.releaseAt} onChange={(x) => setV({ ...v, releaseAt: x.target.value })} className={cn(inputCls, "[color-scheme:dark]")} /></Field>
-          <Field label="Subtitles (.vtt)" className="sm:col-span-3">
-            <div className="flex gap-2">
-              <input value={v.subtitleUrl} onChange={(x) => setV({ ...v, subtitleUrl: x.target.value })} placeholder="https:// or upload" className={inputCls} />
-              <label className="btn btn-glass btn-sm h-[46px] cursor-pointer">
-                Upload
-                <input type="file" accept=".vtt,text/vtt" className="hidden" onChange={async (x) => { const f = x.target.files?.[0]; if (f) setV({ ...v, subtitleUrl: await uploadFile(f, "subtitle") }); }} />
-              </label>
-            </div>
-          </Field>
+          <SubtitleFiles value={v.subtitles} onChange={(f) => setV((s) => ({ ...s, subtitles: f(s.subtitles) }))} />
         </div>
         <AssetField label="Video" hint="" kind="video" value={v.videoUrl} aspect="9/16" accept="video/*" onChange={async (url) => { if (url) setV((s) => ({ ...s, videoUrl: url })); }} />
         <AssetField label="Thumbnail" hint="9:16" kind="thumbnail" value={v.thumbnail} aspect="9/16" accept="image/*" onChange={async (url) => setV((s) => ({ ...s, thumbnail: url }))} />
