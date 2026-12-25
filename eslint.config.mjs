@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // the private studio is its own app
+    "studio/**",
   ]),
 ]);
 

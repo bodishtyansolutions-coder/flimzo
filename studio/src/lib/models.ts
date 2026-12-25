@@ -1,0 +1,48 @@
+/** The video models the studio can use. To add a new one, add a line here (and a provider if the company is new). */
+export type ProviderId = "deepseek" | "meta" | "minimax" | "wavespeed" | "google" | "runpod" | "fish" | "practice";
+
+export type VideoModel = {
+  id: string;
+  name: string;
+  provider: ProviderId;
+  apiModel: string;
+  resolution: string;
+  usdPerSecond: number;
+  usdPerPicture: number;
+  minSeconds: number;
+  maxSeconds: number;
+  maxPictures: number;
+  maxVoices: number;
+  about: string;
+};
+
+export const MODELS: VideoModel[] = [
+  { id: "practice", name: "Practice", provider: "practice", apiModel: "practice", resolution: "480p", usdPerSecond: 0, usdPerPicture: 0, minSeconds: 1, maxSeconds: 30, maxPictures: 20, maxVoices: 0, about: "Free stand-in. Shows your pictures, not a real video." },
+  { id: "muse-video-2", name: "Muse Video 2", provider: "meta", apiModel: "muse-video-2.0", resolution: "720p", usdPerSecond: 0.08, usdPerPicture: 0, minSeconds: 4, maxSeconds: 30, maxPictures: 20, maxVoices: 5, about: "Best acting for the price, with speech." },
+  { id: "h3-lite", name: "MiniMax H3 Lite", provider: "minimax", apiModel: "MiniMax-H3-Lite", resolution: "768P", usdPerSecond: 0.04, usdPerPicture: 0.02, minSeconds: 4, maxSeconds: 15, maxPictures: 9, maxVoices: 3, about: "Cheapest, for simple shots. Can miss details." },
+  { id: "h3-highspeed", name: "MiniMax H3 Highspeed", provider: "minimax", apiModel: "MiniMax-H3-Highspeed", resolution: "768P", usdPerSecond: 0.06, usdPerPicture: 0.03, minSeconds: 4, maxSeconds: 15, maxPictures: 9, maxVoices: 3, about: "Balance of price and quality, with speech." },
+  { id: "h3", name: "MiniMax H3", provider: "minimax", apiModel: "MiniMax-H3", resolution: "768P", usdPerSecond: 0.08, usdPerPicture: 0.04, minSeconds: 4, maxSeconds: 15, maxPictures: 9, maxVoices: 3, about: "The full H3, for important shots." },
+];
+
+export const PICTURE_USD = 0.01; // Muse Image 2, per picture
+
+export function getModel(id: string) {
+  const m = MODELS.find((x) => x.id === id);
+  if (!m) throw new Error("That model is not in the studio");
+  return m;
+}
+
+export const clampSeconds = (m: VideoModel, s: number) => Math.min(m.maxSeconds, Math.max(m.minSeconds, Math.round(s) || m.minSeconds));
+
+/** List price of one try, counting every reference picture. */
+export const priceOf = (m: VideoModel, seconds: number, pictures: number) =>
+  Math.round((m.usdPerSecond * clampSeconds(m, seconds) + m.usdPerPicture * Math.min(pictures, m.maxPictures)) * 1e4) / 1e4;
+
+export const PROVIDERS: { id: Exclude<ProviderId, "practice">; name: string; use: string; when: "now" | "later"; page: string }[] = [
+  { id: "meta", name: "Meta Model API", use: "Muse Video 2, and pictures of characters and locations", when: "now", page: "https://dev.meta.ai" },
+  { id: "minimax", name: "MiniMax", use: "H3 video, for cheaper shots", when: "now", page: "https://platform.minimax.io" },
+  { id: "deepseek", name: "DeepSeek", use: "Planning episodes and writing scenes", when: "now", page: "https://platform.deepseek.com" },
+  { id: "runpod", name: "RunPod", use: "Rented graphics cards", when: "later", page: "https://console.runpod.io" },
+  { id: "wavespeed", name: "WaveSpeed", use: "Sharpening finished episodes to 1080p", when: "later", page: "https://wavespeed.ai" },
+  { id: "google", name: "Google Gemini", use: "Music", when: "later", page: "https://aistudio.google.com" },
+];

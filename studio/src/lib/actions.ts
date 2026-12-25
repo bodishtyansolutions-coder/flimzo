@@ -1,0 +1,219 @@
+"use server";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import * as assets from "./assets";
+import * as assistant from "./assistant";
+import { allowAttempt, assertOwner, clearAttempts, endSession, startSession } from "./auth";
+import * as connections from "./connections";
+import { getDb, newId, schema } from "./db";
+import type { ScriptLine } from "./db/schema";
+import { references } from "./engine";
+import { clampSeconds, getModel, PROVIDERS } from "./models";
+import { cutScene } from "./prompt";
+import { checkPassword, hashPassword, sameText } from "./secret";
+import { getLimits, saveLimits } from "./settings";
+
+export type Result = { ok: true; id?: string; message?: string } | { ok: false; error: string };
+
+/** Runs an action for the signed-in owner and turns problems into a sentence for the screen. */
+async function act(work: () => Promise<{ id?: string; message?: string } | void>): Promise<Result> {
+  try {
+    await assertOwner();
+    const r = await work();
+    revalidatePath("/", "layout");
+    return { ok: true, ...(r ?? {}) };
+  } catch (e) {
+    if (e instanceof z.ZodError) return { ok: false, error: "Some fields are empty or too long" };
+    // database errors can contain the whole query: log them, don't show them
+    if (e instanceof Error && !("query" in e)) return { ok: false, error: e.message };
+    console.error(e);
+    return { ok: false, error: "Something went wrong. Try again." };
+  }
+}
+const text = (max: number) => z.string().trim().max(max);
+const id = z.string().min(1).max(60);
+
+// ── Sign-in ────────────────────────────────────────────────
+export async function signIn(_: string | null, form: FormData): Promise<string | null> {
+  const password = String(form.get("password") ?? "");
+  if (!(await allowAttempt())) return "Too many tries. Wait 10 minutes.";
+  const db = await getDb();
+  const [owner] = await db.select().from(schema.owner);
+  if (!owner) {
+    if (password.length < 10) return "Use at least 10 characters";
+    const code = process.env.STUDIO_SETUP_CODE;
+    if (process.env.NODE_ENV === "production" && !code) return "Set STUDIO_SETUP_CODE on the server first";
+    if (code && !sameText(String(form.get("code") ?? ""), code)) return "The setup code is not right";
+    const made = await db.insert(schema.owner).values({ id: "owner", passwordHash: hashPassword(password) }).onConflictDoNothing().returning();
+    if (!made.length) return "A password already exists. Sign in with it.";
+  } else if (!checkPassword(password, owner.passwordHash)) return "Wrong password";
+  await clearAttempts();
+  await startSession();
+  redirect("/");
+}
+
+export async function signOut() {
+  await endSession();
+  redirect("/login");
+}
+
+// ── Connections and limits ─────────────────────────────────
+const provider = z.enum(PROVIDERS.map((p) => p.id) as [string, ...string[]]) as unknown as z.ZodType<(typeof PROVIDERS)[number]["id"]>;
+
+export const saveKey = async (p: string, key: string) =>
+  act(async () => {
+    const value = key.trim();
+    if (value.length < 8 || /\s/.test(value)) throw new Error("That doesn't look like a key. Copy it again.");
+    await connections.saveKey(provider.parse(p), value);
+    const t = await connections.testKey(provider.parse(p));
+    if (t.status !== "ok") throw new Error(`Saved, but the test failed: ${t.message}`);
+    return { message: t.message };
+  });
+export const testKey = async (p: string) =>
+  act(async () => {
+    const t = await connections.testKey(provider.parse(p));
+    if (t.status !== "ok") throw new Error(t.message);
+    return { message: t.message };
+  });
+export const removeKey = async (p: string) => act(async () => void (await (await getDb()).delete(schema.connection).where(eq(schema.connection.provider, provider.parse(p)))));
+
+const limits = z.object({ paidOn: z.boolean(), dayUsd: z.number().min(0).max(1000), tries: z.number().int().min(1).max(6), faceMin: z.number().min(0.3).max(0.8) });
+export const setLimits = async (value: z.infer<typeof limits>) => act(() => saveLimits(limits.parse(value)));
+
+// ── Series, seasons, episodes ──────────────────────────────
+const seriesFields = z.object({ title: text(120).min(1), motto: text(200), logline: text(600), story: text(8000), style: text(600), rules: text(2000) });
+export const createSeries = async (title: string) =>
+  act(async () => {
+    const db = await getDb();
+    const sid = newId("ser");
+    await db.insert(schema.series).values({ id: sid, title: text(120).min(1).parse(title) });
+    await db.insert(schema.season).values({ id: newId("sea"), seriesId: sid, number: 1, title: "Season 1" });
+    return { id: sid };
+  });
+export const saveSeries = async (sid: string, v: z.infer<typeof seriesFields>) => act(async () => void (await (await getDb()).update(schema.series).set(seriesFields.parse(v)).where(eq(schema.series.id, id.parse(sid)))));
+
+const seasonFields = z.object({ title: text(120).min(1), tagline: text(200), summary: text(4000), twist: text(600), planned: z.number().int().min(1).max(200) });
+export const addSeason = async (seriesId: string) =>
+  act(async () => {
+    const db = await getDb();
+    const [{ n }] = await db.select({ n: sql<number>`coalesce(max(${schema.season.number}), 0)::int` }).from(schema.season).where(eq(schema.season.seriesId, id.parse(seriesId)));
+    await db.insert(schema.season).values({ id: newId("sea"), seriesId, number: Number(n) + 1, title: `Season ${Number(n) + 1}` });
+  });
+export const saveSeason = async (sid: string, v: z.infer<typeof seasonFields>) => act(async () => void (await (await getDb()).update(schema.season).set(seasonFields.parse(v)).where(eq(schema.season.id, id.parse(sid)))));
+
+const episodeFields = z.object({ title: text(120).min(1), hook: text(600), outline: text(4000), cliffhanger: text(600), cast: z.array(id).max(60) });
+export const addEpisode = async (seasonId: string) =>
+  act(async () => {
+    const db = await getDb();
+    const [{ n }] = await db.select({ n: sql<number>`coalesce(max(${schema.episode.number}), 0)::int` }).from(schema.episode).where(eq(schema.episode.seasonId, id.parse(seasonId)));
+    const eid = newId("ep");
+    await db.insert(schema.episode).values({ id: eid, seasonId, number: Number(n) + 1, title: `Episode ${Number(n) + 1}` });
+    return { id: eid };
+  });
+export const saveEpisode = async (eid: string, v: z.infer<typeof episodeFields>) =>
+  act(async () => {
+    const { cast, ...fields } = episodeFields.parse(v);
+    const db = await getDb();
+    await db.transaction(async (tx) => {
+      await tx.update(schema.episode).set(fields).where(eq(schema.episode.id, id.parse(eid)));
+      await tx.delete(schema.episodeCast).where(eq(schema.episodeCast.episodeId, eid));
+      if (cast.length) await tx.insert(schema.episodeCast).values([...new Set(cast)].map((assetId) => ({ episodeId: eid, assetId })));
+    });
+  });
+export const deleteEpisode = async (eid: string) => act(async () => void (await (await getDb()).delete(schema.episode).where(eq(schema.episode.id, id.parse(eid)))));
+export const planEpisodes = async (seasonId: string, count: number) => act(() => assistant.planEpisodes(id.parse(seasonId), z.number().int().min(1).max(10).parse(count)));
+
+// ── Script ─────────────────────────────────────────────────
+const lines = z.array(z.object({ kind: z.enum(["action", "dialogue", "performance", "lighting", "camera"]), text: z.string().max(1000), characterId: id.optional() })).max(120);
+const sceneFields = z.object({ title: text(120), locationId: id.nullable(), time: text(40).min(1), lines });
+export const addScene = async (episodeId: string) =>
+  act(async () => {
+    const db = await getDb();
+    const [{ n }] = await db.select({ n: sql<number>`coalesce(max(${schema.scene.number}), 0)::int` }).from(schema.scene).where(eq(schema.scene.episodeId, id.parse(episodeId)));
+    await db.insert(schema.scene).values({ id: newId("scn"), episodeId, number: Number(n) + 1, lines: [{ kind: "camera", text: "" }, { kind: "action", text: "" }] });
+  });
+export const saveScene = async (sid: string, v: z.infer<typeof sceneFields>) => act(async () => void (await (await getDb()).update(schema.scene).set(sceneFields.parse(v)).where(eq(schema.scene.id, id.parse(sid)))));
+export const deleteScene = async (sid: string) => act(async () => void (await (await getDb()).delete(schema.scene).where(eq(schema.scene.id, id.parse(sid)))));
+export const writeScenes = async (episodeId: string) => act(() => assistant.writeScenes(id.parse(episodeId)));
+
+// ── Characters and locations ───────────────────────────────
+const assetFields = z.object({ name: text(80).min(1), role: text(300), look: text(2000), lighting: text(600), voice: text(300) });
+export const createAsset = async (seriesId: string, type: "character" | "location", name: string) =>
+  act(async () => {
+    const aid = newId("ast");
+    await (await getDb()).insert(schema.asset).values({ id: aid, seriesId: id.parse(seriesId), type: z.enum(["character", "location"]).parse(type), name: text(80).min(1).parse(name) });
+    return { id: aid };
+  });
+export const saveAsset = async (aid: string, v: z.infer<typeof assetFields>) =>
+  act(async () => {
+    const rows = await (await getDb()).update(schema.asset).set(assetFields.parse(v)).where(and(eq(schema.asset.id, id.parse(aid)), sql`${schema.asset.lockedAt} is null`)).returning({ id: schema.asset.id });
+    if (!rows.length) throw new Error("It is locked. Unlock first to change anything.");
+  });
+export const drawPicture = async (aid: string, kind: string, extra: string) => act(() => assets.drawPicture(id.parse(aid), kind, text(500).parse(extra)));
+export const removePicture = async (imageId: string) => act(() => assets.removePicture(id.parse(imageId)));
+export const lockAsset = async (aid: string) => act(() => assets.lock(id.parse(aid)));
+export const unlockAsset = async (aid: string) => act(() => assets.unlock(id.parse(aid)));
+
+// ── Production ─────────────────────────────────────────────
+async function mustBeLocked(ids: string[]) {
+  const refs = await references(await getDb(), ids);
+  const open = refs.filter((r) => !r.locked);
+  if (open.length) throw new Error(`Lock ${open.map((o) => o.name).join(", ")} first, so the look can't change between shots`);
+}
+
+/** Cuts a saved scene into shots and sends them to production. */
+export const produceScene = async (sceneId: string, modelId: string) =>
+  act(async () => {
+    const db = await getDb();
+    const [row] = await db
+      .select({ scene: schema.scene, episode: schema.episode, season: schema.season })
+      .from(schema.scene)
+      .innerJoin(schema.episode, eq(schema.episode.id, schema.scene.episodeId))
+      .innerJoin(schema.season, eq(schema.season.id, schema.episode.seasonId))
+      .where(eq(schema.scene.id, id.parse(sceneId)));
+    if (!row) throw new Error("Save the scene first");
+    const m = getModel(modelId);
+    const people = await db.select({ id: schema.asset.id, name: schema.asset.name }).from(schema.asset).where(and(eq(schema.asset.seriesId, row.season.seriesId), eq(schema.asset.type, "character")));
+    const shots = cutScene(row.scene.lines as ScriptLine[], people, m, row.scene.time);
+    if (!shots.length) throw new Error("The scene has no lines yet");
+    await mustBeLocked([...new Set([...shots.flatMap((s) => s.characterIds), ...(row.scene.locationId ? [row.scene.locationId] : [])])]);
+    const { tries } = await getLimits();
+    const batchId = newId("bat");
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.batch).values({ id: batchId, kind: "scene", sceneId, title: `S${row.season.number} E${row.episode.number}, scene ${row.scene.number}` });
+      await tx.insert(schema.shot).values(shots.map((s, i) => ({ id: newId("shot"), batchId, number: i + 1, prompt: s.prompt, seconds: s.seconds, model: m.id, maxTries: tries, assetIds: [...s.characterIds, ...(row.scene.locationId ? [row.scene.locationId] : [])] })));
+    });
+    return { id: batchId, message: `${shots.length} ${shots.length === 1 ? "shot" : "shots"} sent to production` };
+  });
+
+const test = z.object({ prompt: text(4000).min(5), seconds: z.number().int().min(1).max(30), ratio: z.enum(["9:16", "16:9", "1:1"]), models: z.array(z.string()).min(1).max(5), assetIds: z.array(id).max(6) });
+/** The same shot on several models, one try each, to compare them fairly. */
+export const startTest = async (v: z.infer<typeof test>) =>
+  act(async () => {
+    const t = test.parse(v);
+    await mustBeLocked(t.assetIds);
+    const db = await getDb();
+    const batchId = newId("bat");
+    const models = [...new Set(t.models)].map(getModel);
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.batch).values({ id: batchId, kind: "test", title: `Test: ${t.prompt.slice(0, 60)}` });
+      await tx.insert(schema.shot).values(models.map((m, i) => ({ id: newId("shot"), batchId, number: i + 1, prompt: t.prompt, model: m.id, seconds: clampSeconds(m, t.seconds), ratio: t.ratio, assetIds: t.assetIds, maxTries: 1 })));
+    });
+    return { id: batchId };
+  });
+
+export const pauseAll = async (paused: boolean) => act(async () => void (await (await getDb()).update(schema.shot).set({ paused }).where(eq(schema.shot.status, "waiting"))));
+export const pauseShot = async (shotId: string, paused: boolean) => act(async () => void (await (await getDb()).update(schema.shot).set({ paused }).where(eq(schema.shot.id, id.parse(shotId)))));
+/** Stops following a shot. A clip already being made at the service is still charged there. */
+export const stopShot = async (shotId: string) =>
+  act(async () => {
+    await (await getDb()).update(schema.shot).set({ status: "stopped", note: "Stopped by you", finishedAt: new Date() }).where(and(eq(schema.shot.id, id.parse(shotId)), inArray(schema.shot.status, ["waiting", "sending", "rendering", "checking"])));
+  });
+export const retryShot = async (shotId: string, prompt?: string) =>
+  act(async () => {
+    const more = prompt === undefined ? {} : { prompt: text(4000).min(5).parse(prompt) };
+    await (await getDb()).update(schema.shot).set({ ...more, status: "waiting", paused: false, note: "", nextAt: new Date(), lockedUntil: null, finishedAt: null, maxTries: sql`${schema.shot.tries} + 1` }).where(and(eq(schema.shot.id, id.parse(shotId)), inArray(schema.shot.status, ["done", "needs_you", "failed", "stopped"])));
+  });
+export const acceptShot = async (shotId: string) => act(async () => void (await (await getDb()).update(schema.shot).set({ status: "done", note: "Accepted by you" }).where(and(eq(schema.shot.id, id.parse(shotId)), eq(schema.shot.status, "needs_you"), sql`${schema.shot.takeId} is not null`))));

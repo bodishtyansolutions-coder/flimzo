@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { asc, eq, inArray } from "drizzle-orm";
+import { SeriesPlan } from "@/components/series";
+import { getDb, schema } from "@/lib/db";
+
+export const metadata: Metadata = { title: "Series plan" };
+
+export default async function SeriesPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ season?: string }> }) {
+  const db = await getDb();
+  const [s] = await db.select().from(schema.series).where(eq(schema.series.id, (await params).id));
+  if (!s) notFound();
+  const seasons = await db.select().from(schema.season).where(eq(schema.season.seriesId, s.id)).orderBy(asc(schema.season.number));
+  const wanted = (await searchParams).season;
+  const now = seasons.find((x) => String(x.number) === wanted) ?? seasons[0];
+  const episodes = now ? await db.select().from(schema.episode).where(eq(schema.episode.seasonId, now.id)).orderBy(asc(schema.episode.number)) : [];
+  const ids = episodes.map((e) => e.id);
+  const cast = ids.length ? await db.select().from(schema.episodeCast).where(inArray(schema.episodeCast.episodeId, ids)) : [];
+  const scenes = ids.length ? await db.select({ episodeId: schema.scene.episodeId }).from(schema.scene).where(inArray(schema.scene.episodeId, ids)) : [];
+  const assets = await db.select({ id: schema.asset.id, name: schema.asset.name, type: schema.asset.type }).from(schema.asset).where(eq(schema.asset.seriesId, s.id)).orderBy(asc(schema.asset.createdAt));
+  const [writer] = await db.select().from(schema.connection).where(eq(schema.connection.provider, "deepseek"));
+  return (
+    <>
+      <Link href="/series" className="text-soft hover:text-white">← Series</Link>
+      <SeriesPlan
+        key={s.id}
+        series={s}
+        seasons={seasons}
+        season={now ?? null}
+        episodes={episodes.map((e) => ({ ...e, cast: cast.filter((c) => c.episodeId === e.id).map((c) => c.assetId), scenes: scenes.filter((x) => x.episodeId === e.id).length }))}
+        assets={assets}
+        canWrite={writer?.status === "ok"}
+      />
+    </>
+  );
+}

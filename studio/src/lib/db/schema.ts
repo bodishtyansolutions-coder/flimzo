@@ -1,0 +1,222 @@
+import { boolean, doublePrecision, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
+
+/** Everything lives in its own Postgres schema, apart from the public Flimza site. */
+export const studio = pgSchema("studio");
+const at = (name: string) => timestamp(name, { withTimezone: true });
+
+export const owner = studio.table("owner", {
+  id: text("id").primaryKey(), // always "owner": the studio has one user
+  passwordHash: text("password_hash").notNull(),
+  createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export const session = studio.table("session", {
+  tokenHash: text("token_hash").primaryKey(),
+  expiresAt: at("expires_at").notNull(),
+});
+
+export const attempt = studio.table("attempt", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull().default(0),
+  resetAt: at("reset_at").notNull(),
+});
+
+export const setting = studio.table("setting", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+});
+
+export const connection = studio.table("connection", {
+  provider: text("provider").primaryKey(),
+  cipher: text("cipher").notNull(),
+  hint: text("hint").notNull(),
+  status: text("status").notNull().default("untested"), // untested | ok | failed
+  message: text("message").notNull().default(""),
+  checkedAt: at("checked_at"),
+});
+
+export const series = studio.table("series", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  motto: text("motto").notNull().default(""),
+  logline: text("logline").notNull().default(""),
+  story: text("story").notNull().default(""),
+  style: text("style").notNull().default(""), // one fixed line added to every shot
+  rules: text("rules").notNull().default(""),
+  createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export const season = studio.table(
+  "season",
+  {
+    id: text("id").primaryKey(),
+    seriesId: text("series_id").notNull().references(() => series.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    title: text("title").notNull(),
+    tagline: text("tagline").notNull().default(""),
+    summary: text("summary").notNull().default(""),
+    twist: text("twist").notNull().default(""),
+    planned: integer("planned").notNull().default(60),
+  },
+  (t) => [uniqueIndex("season_number_idx").on(t.seriesId, t.number)],
+);
+
+export const episode = studio.table(
+  "episode",
+  {
+    id: text("id").primaryKey(),
+    seasonId: text("season_id").notNull().references(() => season.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    title: text("title").notNull(),
+    hook: text("hook").notNull().default(""),
+    outline: text("outline").notNull().default(""),
+    cliffhanger: text("cliffhanger").notNull().default(""),
+  },
+  (t) => [uniqueIndex("episode_number_idx").on(t.seasonId, t.number)],
+);
+
+/** A person or a place that must look the same in every shot. */
+export const asset = studio.table(
+  "asset",
+  {
+    id: text("id").primaryKey(),
+    seriesId: text("series_id").notNull().references(() => series.id, { onDelete: "cascade" }),
+    type: text("type").$type<"character" | "location">().notNull(),
+    name: text("name").notNull(),
+    role: text("role").notNull().default(""),
+    look: text("look").notNull().default(""),
+    lighting: text("lighting").notNull().default(""), // locations
+    voice: text("voice").notNull().default(""), // characters
+    voiceKey: text("voice_key"), // voice sample file
+    lockedAt: at("locked_at"),
+    face: jsonb("face").$type<number[]>(), // the locked face, as numbers
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("asset_series_idx").on(t.seriesId, t.type)],
+);
+
+export const assetImage = studio.table(
+  "asset_image",
+  {
+    id: text("id").primaryKey(),
+    assetId: text("asset_id").notNull().references(() => asset.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    fileKey: text("file_key").notNull(),
+    face: jsonb("face").$type<number[]>(),
+    match: doublePrecision("match"), // similarity to the front picture, null when not comparable
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("asset_image_idx").on(t.assetId)],
+);
+
+export const episodeCast = studio.table(
+  "episode_cast",
+  {
+    episodeId: text("episode_id").notNull().references(() => episode.id, { onDelete: "cascade" }),
+    assetId: text("asset_id").notNull().references(() => asset.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.episodeId, t.assetId] })],
+);
+
+export type LineKind = "action" | "dialogue" | "performance" | "lighting" | "camera";
+export type ScriptLine = { kind: LineKind; text: string; characterId?: string };
+
+export const scene = studio.table(
+  "scene",
+  {
+    id: text("id").primaryKey(),
+    episodeId: text("episode_id").notNull().references(() => episode.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    title: text("title").notNull().default(""),
+    locationId: text("location_id").references(() => asset.id, { onDelete: "set null" }),
+    time: text("time").notNull().default("Night"),
+    lines: jsonb("lines").$type<ScriptLine[]>().notNull().default([]),
+  },
+  (t) => [index("scene_episode_idx").on(t.episodeId, t.number)],
+);
+
+/** A group of shots sent to production together: a scene, or a model test. */
+export const batch = studio.table("batch", {
+  id: text("id").primaryKey(),
+  kind: text("kind").$type<"scene" | "test">().notNull(),
+  title: text("title").notNull(),
+  sceneId: text("scene_id").references(() => scene.id, { onDelete: "set null" }),
+  createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export type ShotStatus = "waiting" | "sending" | "rendering" | "checking" | "done" | "needs_you" | "failed" | "stopped";
+
+export const shot = studio.table(
+  "shot",
+  {
+    id: text("id").primaryKey(),
+    batchId: text("batch_id").notNull().references(() => batch.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    prompt: text("prompt").notNull(),
+    model: text("model").notNull(),
+    seconds: integer("seconds").notNull(),
+    ratio: text("ratio").notNull().default("9:16"),
+    assetIds: jsonb("asset_ids").$type<string[]>().notNull().default([]),
+    status: text("status").$type<ShotStatus>().notNull().default("waiting"),
+    note: text("note").notNull().default(""), // why it waits, failed or needs a look
+    paused: boolean("paused").notNull().default(false),
+    tries: integer("tries").notNull().default(0),
+    maxTries: integer("max_tries").notNull().default(3),
+    takeId: text("take_id"), // the take in use
+    nextAt: at("next_at").notNull().defaultNow(),
+    lockedUntil: at("locked_until"),
+    createdAt: at("created_at").notNull().defaultNow(),
+    finishedAt: at("finished_at"),
+  },
+  (t) => [index("shot_queue_idx").on(t.status, t.nextAt), index("shot_batch_idx").on(t.batchId, t.number)],
+);
+
+/** One attempt at a shot. */
+export const take = studio.table(
+  "take",
+  {
+    id: text("id").primaryKey(),
+    shotId: text("shot_id").notNull().references(() => shot.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    model: text("model").notNull(),
+    jobId: text("job_id"),
+    status: text("status").notNull().default("sending"), // sending | rendering | checking | good | face_mismatch | failed | unknown
+    progress: integer("progress"),
+    usd: doublePrecision("usd").notNull().default(0),
+    videoKey: text("video_key"),
+    posterKey: text("poster_key"),
+    faceScore: doublePrecision("face_score"),
+    faces: jsonb("faces").$type<{ assetId: string; name: string; score: number | null }[]>().notNull().default([]),
+    error: text("error").notNull().default(""),
+    startedAt: at("started_at").notNull().defaultNow(),
+    finishedAt: at("finished_at"),
+  },
+  (t) => [index("take_shot_idx").on(t.shotId), index("take_started_idx").on(t.startedAt)],
+);
+
+/** Every amount the studio spends, at list price. */
+export const spend = studio.table(
+  "spend",
+  {
+    id: text("id").primaryKey(),
+    at: at("at").notNull().defaultNow(),
+    provider: text("provider").notNull(),
+    kind: text("kind").notNull(), // video | picture | writing
+    takeId: text("take_id"),
+    usd: doublePrecision("usd").notNull(),
+  },
+  (t) => [index("spend_at_idx").on(t.at)],
+);
+
+export const gpuSample = studio.table(
+  "gpu_sample",
+  {
+    id: text("id").primaryKey(),
+    at: at("at").notNull().defaultNow(),
+    server: text("server").notNull(),
+    gpu: text("gpu").notNull(),
+    util: doublePrecision("util").notNull(),
+    memory: doublePrecision("memory").notNull(),
+  },
+  (t) => [index("gpu_sample_idx").on(t.gpu, t.at)],
+);
