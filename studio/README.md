@@ -10,7 +10,7 @@ npm install
 npm run dev        # http://localhost:3100
 ```
 
-The first visit asks you to create a password. Data stays in `studio/.data`. The first start downloads two small face-check models (YuNet, MIT; SFace, Apache 2.0) and verifies them.
+It only answers on this computer, not on the Wi-Fi. On a Mac you can also double-click `Open Studio.command`. The first visit asks you to create a password. Data stays in `studio/.data`. The first start downloads two small face-check models (YuNet, MIT; SFace, Apache 2.0) and verifies them.
 
 Without any API key you can use the free **Practice** model. It shows your reference pictures with a slow zoom, so the whole flow can be tried without spending.
 
