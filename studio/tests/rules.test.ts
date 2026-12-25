@@ -5,6 +5,7 @@ import { directionShape } from "../src/lib/direction-schema";
 import { getModel, priceOf } from "../src/lib/models";
 import { choosePictures, cutScene, namedIn, pictureCount, writePrompt, type Reference } from "../src/lib/prompt";
 import { scorePeople, type Face } from "../src/lib/faces";
+import { checkScript } from "../src/lib/script-check";
 import { checkPassword, hashPassword, seal, unseal } from "../src/lib/secret";
 
 const people = [{ id: "a", name: "Vlad" }, { id: "b", name: "Ilinca" }];
@@ -137,4 +138,13 @@ test("a lamp placed by hand becomes words", () => {
   assert.match(lightWords({ angle: 180, height: "high", color: "#ffffff", power: 20, soft: 90 }), /^faint soft white light from directly behind/);
   assert.match(lightWords({ angle: 270, height: "eye", color: "#ffffff", power: 50, soft: 50 }), /from the left/);
   assert.equal(colorName("#0a0a0a"), "black");
+});
+
+test("the script check finds long lines, missing speakers and slow openings", () => {
+  const line = (kind: "dialogue" | "action", text: string, characterId?: string) => ({ kind, text, ...(characterId ? { characterId } : {}) });
+  const found = checkScript({ hook: "", cliffhanger: "He is alive." }, [{ number: 1, locationId: null, lines: [line("action", "Establishing view of the city."), line("dialogue", "I paid every debt your family ever had so now you must marry me before the sun rises again.", "a"), line("dialogue", "No.")] }], [[{ seconds: 20 }, { seconds: 20 }]]);
+  const text = found.map((f) => f.text).join("\n");
+  for (const r of [/nobody assigned/, /Long sentence \(19 words\)/, /opens on scenery/, /No hook/, /No location/, /only about 40 s/]) assert.match(text, r);
+  assert.doesNotMatch(text, /cliffhanger/);
+  assert.deepEqual(checkScript({ hook: "x", cliffhanger: "y" }, [{ number: 1, locationId: "l", lines: [line("dialogue", "I bought you.", "a")] }], [Array.from({ length: 10 }, () => ({ seconds: 7 }))]), []);
 });

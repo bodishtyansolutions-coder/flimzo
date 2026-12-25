@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDown, ArrowUp, FilmSlate, Plus, X } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, FilmSlate, Plus, Scissors, X } from "@phosphor-icons/react";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,8 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { addScene, deleteEpisode, deleteScene, produceScene, saveEpisode, saveScene, writeScenes } from "@/lib/actions";
 import type { LineKind, ScriptLine } from "@/lib/db/schema";
 import { mergeDirection, TEMPOS, type Direction } from "@/lib/direction";
-import { MODELS, priceOf } from "@/lib/models";
+import { getModel, MODELS, priceOf } from "@/lib/models";
 import { cutScene, pictureCount } from "@/lib/prompt";
+import { checkScript } from "@/lib/script-check";
 import { usd } from "@/lib/format";
 import { LookBar } from "./look";
 import { Field, Note, Sure, useAct } from "./ui";
@@ -31,11 +32,19 @@ export function EpisodeEditor({ episode, scenes, assets, connected, paidOn, back
   const router = useRouter();
   const people = assets.filter((a) => a.type === "character");
   const words = scenes.flatMap((s) => s.lines).filter((l) => l.kind === "dialogue").reduce((n, l) => n + l.text.split(/\s+/).filter(Boolean).length, 0);
+  const filming = scenes.some((s) => s.sent && s.sent.done < s.sent.shots);
+  useEffect(() => {
+    if (!filming) return;
+    const t = setInterval(() => router.refresh(), 5000);
+    return () => clearInterval(t);
+  }, [filming, router]);
+  const notes = checkScript(episode, scenes, scenes.map((s) => cutScene(s.lines, people, getModel("muse-video-2"), s.time, TEMPOS.find((t) => t.id === mergeDirection(look, s.direction).tempo)?.cap)));
+  const filmed = scenes.reduce((n, s) => n + (s.sent?.done ?? 0), 0);
   return (
     <div className="max-w-5xl">
       <header className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h1 className="text-2xl font-semibold tracking-tight"><span className="num text-mute">{episode.number}.</span> {episode.title}</h1>
-        <div className="ml-auto"><Sure disabled={busy} onSure={() => run(() => deleteEpisode(episode.id), () => router.push(back))}>Delete episode</Sure></div>
+        <div className="ml-auto flex items-center gap-2"><Link href={`/episodes/${episode.id}/edit`} className={clsx("btn", filmed > 0 && "btn-main")}><Scissors size={16} aria-hidden /> Edit the episode</Link><Sure disabled={busy} onSure={() => run(() => deleteEpisode(episode.id), () => router.push(back))}>Delete episode</Sure></div>
       </header>
       <details className="panel mt-4 p-4" open={!scenes.length}><summary className="font-semibold">Outline and cast</summary><Outline episode={episode} people={people} /></details>
 
@@ -44,6 +53,12 @@ export function EpisodeEditor({ episode, scenes, assets, connected, paidOn, back
         <ul className="flex gap-3 text-[0.8125rem]" aria-label="Marks">{KINDS.filter((k) => k.mark).map((k) => <li key={k.id} className={clsx("rounded px-1.5 py-0.5", k.mark)}>{k.label}</li>)}</ul>
         {words > 0 && <p className="num ml-auto text-[0.8125rem] text-mute">{words} spoken words, about {Math.round(words / 2.4)} s of talking</p>}
       </div>
+      {notes.length > 0 && (
+        <details className="panel mt-3 px-4 py-3">
+          <summary className="font-medium">Script check: <span className="num text-warn">{notes.length} {notes.length === 1 ? "thing" : "things"} to look at</span></summary>
+          <ul className="mt-3 space-y-1.5">{notes.map((n, i) => <li key={i} className="flex gap-3"><span className={clsx("num w-16 shrink-0", n.level === "fix" ? "text-bad" : "text-mute")}>{n.scene ? `Scene ${n.scene}` : "Episode"}</span><span className="text-soft">{n.text}</span></li>)}</ul>
+        </details>
+      )}
       {scenes.map((s) => <SceneEditor key={s.id} look={look} scene={s} assets={assets} connected={connected} paidOn={paidOn} />)}
       {!scenes.length && <p className="panel mt-3 px-5 py-10 text-center text-soft">No scenes yet.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">

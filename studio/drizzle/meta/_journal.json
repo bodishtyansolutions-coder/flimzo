@@ -15,6 +15,13 @@
       "when": 1798196298295,
       "tag": "0001_exotic_greymalkin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798197331390,
+      "tag": "0002_fantastic_changeling",
+      "breakpoints": true
     }
   ]
 }

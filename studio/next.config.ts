@@ -9,6 +9,7 @@ const nextConfig: NextConfig = {
     "/**": [
       "./drizzle/**",
       "./models/*.onnx",
+      "./assets/*.ttf",
       "./node_modules/ffmpeg-static/ffmpeg",
       "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm",
       "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs",

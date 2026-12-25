@@ -5,11 +5,12 @@ import { getLive, getShots } from "@/lib/live";
 
 export const maxDuration = 300;
 
-/** The dashboard asks every two seconds. Each question also moves production one step forward. */
+/** The dashboard asks every two seconds, other screens every three. Each question also moves production one step forward. */
 export async function GET(req: Request) {
   if (!(await signedIn())) return Response.json({ error: "Sign in" }, { status: 401 });
   after(() => tick().catch((e) => console.error("tick", e)));
   const only = new URL(req.url).searchParams.get("only");
+  if (only === "nothing") return Response.json({});
   const body = only === "test" || only === "free" ? { shots: await getShots({ kind: only }) } : await getLive();
   return Response.json(body, { headers: { "cache-control": "no-store" } });
 }

@@ -3,6 +3,7 @@ import { Broadcast, ChartBar, Flask, FilmReel, FilmSlate, MapPin, Plugs, SignOut
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect } from "react";
 import { signOut } from "@/lib/actions";
 
 const ITEMS = [
@@ -18,6 +19,13 @@ const ITEMS = [
 
 export function Nav() {
   const path = usePathname();
+  // keeps production moving from every screen; these three already ask by themselves
+  const asks = ["/", "/create", "/test"].includes(path);
+  useEffect(() => {
+    if (asks) return;
+    const t = setInterval(() => void fetch("/api/live?only=nothing", { cache: "no-store" }).catch(() => {}), 3000);
+    return () => clearInterval(t);
+  }, [asks]);
   return (
     <nav aria-label="Studio" className="sticky top-0 z-20 flex border-b border-line bg-black md:h-dvh md:w-52 md:shrink-0 md:flex-col md:border-b-0 md:border-r">
       <Link href="/" className="hidden items-center gap-2.5 px-5 py-6 text-[0.9375rem] font-semibold md:flex">

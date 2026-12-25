@@ -1,27 +1,30 @@
 "use server";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import * as assets from "./assets";
 import * as assistant from "./assistant";
 import { allowAttempt, assertOwner, clearAttempts, endSession, startSession } from "./auth";
 import * as connections from "./connections";
+import type { Cut, CutClip } from "./cut";
 import { getDb, newId, schema } from "./db";
 import type { ScriptLine, ShotPicture } from "./db/schema";
 import { mergeDirection, TEMPOS, type Direction } from "./direction";
 import { directionShape, lightingShape, paletteShape } from "./direction-schema";
 import { references } from "./engine";
+import * as finish from "./finish";
 import * as library from "./library";
 import { clampSeconds, getModel, MODELS, PROVIDERS } from "./models";
 import { cutScene } from "./prompt";
 import { checkPassword, hashPassword, sameText } from "./secret";
 import { getLimits, saveLimits } from "./settings";
 
-export type Result = { ok: true; id?: string; message?: string; direction?: Direction; picture?: ShotPicture } | { ok: false; error: string };
+export type Result = { ok: true; id?: string; message?: string; direction?: Direction; picture?: ShotPicture; clips?: CutClip[]; ratio?: Cut["ratio"] } | { ok: false; error: string };
 
 /** Runs an action for the signed-in owner and turns problems into a sentence for the screen. */
-async function act(work: () => Promise<{ id?: string; message?: string; direction?: Direction; picture?: ShotPicture } | void>): Promise<Result> {
+async function act(work: () => Promise<{ id?: string; message?: string; direction?: Direction; picture?: ShotPicture; clips?: CutClip[]; ratio?: Cut["ratio"] } | void>): Promise<Result> {
   try {
     await assertOwner();
     const r = await work();
@@ -271,6 +274,32 @@ export const savePreset = async (kind: "palette" | "lighting", value: unknown) =
     return { id: pid };
   });
 export const removePreset = async (pid: string) => act(async () => void (await (await getDb()).delete(schema.preset).where(eq(schema.preset.id, id.parse(pid)))));
+
+// ── Editing room ───────────────────────────────────────────
+const seconds = z.number().min(0).max(3600);
+const span = z.tuple([seconds, seconds]);
+const fileIn = (folder: string) => z.string().regex(new RegExp(`^${folder}/[a-z0-9_-]+\\.[a-z0-9]+$`, "i"));
+const cutClip = z
+  .object({
+    key: id, takeId: id, name: text(200), scene: id.nullable(), videoKey: fileIn("clips"), posterKey: fileIn("posters").nullable(), length: seconds, in: seconds, out: seconds, join: z.enum(["cut", "fade", "black"]), volume: z.number().min(0).max(2),
+    subs: z.array(z.object({ key: id, text: z.string().max(200), from: seconds, to: seconds })).max(60), speech: z.array(span).max(400), tint: z.tuple([z.number(), z.number(), z.number()]),
+  })
+  .refine((c) => c.out > c.in && c.out <= c.length + 0.05);
+const cutShape = z.object({
+  clips: z.array(cutClip).max(150),
+  sounds: z.array(z.object({ key: id, name: text(120), fileKey: fileIn("sounds"), length: seconds, at: seconds, volume: z.number().min(0).max(2), duck: z.boolean(), loop: z.boolean(), beats: z.array(seconds).max(4000) })).max(30),
+  subs: z.enum(["clean", "strong", "boxed", "off"]), match: z.boolean(), grain: z.number().int().min(0).max(20), endFade: z.boolean(), ratio: z.enum(["9:16", "16:9", "1:1"]),
+});
+export const saveCut = async (episodeId: string, edit: Cut) => act(() => finish.saveCut(id.parse(episodeId), cutShape.parse(edit)));
+export const assembleCut = async (episodeId: string) => act(() => finish.assemble(id.parse(episodeId)));
+export const clipOf = async (takeId: string) => act(async () => ({ clips: [await finish.clipOf(id.parse(takeId))] }));
+/** Starts making the episode and returns at once; the page follows how far it is. */
+export const makeEpisode = async (episodeId: string, edit: Cut) =>
+  act(async () => {
+    await finish.saveCut(id.parse(episodeId), cutShape.parse(edit));
+    const row = await finish.claim(episodeId);
+    after(() => finish.finish(row));
+  });
 
 export const pauseAll = async (paused: boolean) => act(async () => void (await (await getDb()).update(schema.shot).set({ paused }).where(eq(schema.shot.status, "waiting"))));
 export const pauseShot = async (shotId: string, paused: boolean) => act(async () => void (await (await getDb()).update(schema.shot).set({ paused }).where(eq(schema.shot.id, id.parse(shotId)))));

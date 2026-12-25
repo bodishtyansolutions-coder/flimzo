@@ -1,3 +1,4 @@
+import type { Cut, Finding } from "../cut";
 import type { Direction, Lighting, Palette } from "../direction";
 import { boolean, doublePrecision, index, integer, jsonb, pgSchema, primaryKey, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
@@ -225,6 +226,19 @@ export const preset = studio.table("preset", {
   kind: text("kind").$type<"palette" | "lighting">().notNull(),
   value: jsonb("value").$type<Palette | Lighting>().notNull(),
   createdAt: at("created_at").notNull().defaultNow(),
+});
+
+export type FinishedEpisode = { fileKey: string; at: string; seconds: number; loudness: number | null; findings: Finding[] };
+
+/** The edit of an episode and its latest finished file. */
+export const cut = studio.table("cut", {
+  episodeId: text("episode_id").primaryKey().references(() => episode.id, { onDelete: "cascade" }),
+  edit: jsonb("edit").$type<Cut>().notNull(),
+  state: text("state").$type<"idle" | "working" | "failed">().notNull().default("idle"),
+  progress: integer("progress").notNull().default(0),
+  note: text("note").notNull().default(""),
+  finished: jsonb("finished").$type<FinishedEpisode>(),
+  beatAt: at("beat_at"), // last sign of life while a file is being made
 });
 
 /** Every amount the studio spends, at list price. */

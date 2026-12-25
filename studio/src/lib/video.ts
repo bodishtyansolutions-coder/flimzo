@@ -7,13 +7,13 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-async function ffmpeg(args: string[]) {
+export async function ffmpeg(args: string[], minutes = 2) {
   const bin = process.env.FFMPEG_PATH ?? ((await import("ffmpeg-static")).default as unknown as string | null);
   if (!bin) throw new Error("The video tool is missing on this server");
-  return run(bin, ["-hide_banner", "-nostdin", "-y", ...args], { maxBuffer: 8 << 20, timeout: 120_000 });
+  return run(bin, ["-hide_banner", "-nostdin", "-y", ...args], { maxBuffer: 8 << 20, timeout: minutes * 60_000 });
 }
 
-async function inTemp<T>(work: (dir: string) => Promise<T>) {
+export async function inTemp<T>(work: (dir: string) => Promise<T>) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "studio-"));
   try {
     return await work(dir);
@@ -22,14 +22,19 @@ async function inTemp<T>(work: (dir: string) => Promise<T>) {
   }
 }
 
+/** Length of the picture in seconds, and whether the file has sound. Every frame is read, because headers and copied packets can be a few frames off. */
+export async function lengthOfFile(file: string) {
+  const { stderr } = await ffmpeg(["-i", file, "-map", "0:v:0", "-f", "null", "-"], 5);
+  const times = [...stderr.matchAll(/time=(\d+):(\d+):([\d.]+)/g)].pop();
+  return { seconds: times ? Number(times[1]) * 3600 + Number(times[2]) * 60 + Number(times[3]) : 0, sound: /Stream #0:\d+.*: Audio:/.test(stderr) };
+}
+
 /** Still pictures spread over the clip, for the face check and the thumbnail. */
 export function framesOf(video: Buffer, count = 5): Promise<Buffer[]> {
   return inTemp(async (dir) => {
     const file = path.join(dir, "in.mp4");
     await fs.writeFile(file, video);
-    const { stderr } = await ffmpeg(["-i", file, "-map", "0:v:0", "-c", "copy", "-f", "null", "-"]);
-    const times = [...stderr.matchAll(/time=(\d+):(\d+):([\d.]+)/g)].pop();
-    const seconds = times ? Number(times[1]) * 3600 + Number(times[2]) * 60 + Number(times[3]) : 0;
+    const { seconds } = await lengthOfFile(file);
     if (!seconds) throw new Error("The clip could not be read");
     const frames: Buffer[] = [];
     for (let i = 0; i < count; i++) {

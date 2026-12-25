@@ -35,6 +35,12 @@ waiting → sending → rendering → checking → done, or needs you / failed.
 
 After each clip, five frames are compared with the locked faces. Under the needed match, the shot is made again until its tries run out, then it waits for you with the closest take.
 
+## Edit an episode
+
+"Edit the episode" on the script page puts the newest finished shots of every scene in order, with subtitles from the dialogue. Trim by dragging the edges, split, reorder, dissolve, add music, then press "Make the episode". ffmpeg builds one 1080p file at 24 frames a second, sets the loudness to -14 LUFS, lowers music under speech, matches colours inside a scene, and checks the result for black, frozen and silent parts. The edit is `src/lib/cut.ts` (shared, no server code), the rendering `src/lib/finish.ts`. The XML download opens in DaVinci Resolve and Premiere Pro and points to the clips on this computer.
+
+Work taken from open source projects is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+
 ## Put it online
 
 Create a second Vercel project from this repository with **Root Directory** `studio`, and set the variables from `.env.example`. `STUDIO_SECRET`, `STUDIO_SETUP_CODE`, `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are required online. Tables live in their own `studio` schema, so the public site's Supabase project can be shared.

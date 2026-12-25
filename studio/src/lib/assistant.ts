@@ -38,7 +38,12 @@ async function ask<T>(shape: z.ZodType<T>, system: string, user: string): Promis
   }
 }
 
-const RULES = `You write vertical drama series with 90-second episodes. Hook in the first 3 seconds, a new beat every 10 to 15 seconds, a cliffhanger at the end. Plain spoken dialogue, short lines. Never copy existing shows. Everyone in romantic scenes is an adult.`;
+const RULES = `You write vertical drama series with 90-second episodes, watched on a phone by someone ready to swipe away.
+STRUCTURE: the hook is a conflict already moving in the first 3 seconds, never scenery or waking up. Then 2 to 4 beats, one every 10 to 15 seconds; each raises the price or moves the power to someone else. The last 5 to 10 seconds are a reveal or a cliffhanger that forces the next episode.
+STRONG BEATS: hidden power revealed, the arrogant proven wrong in public, a secret relationship or identity, a deadline tonight, the viewer knowing what a character does not.
+DIALOGUE: one or two short sentences at a time, under 12 words each. Say less than is meant. Every main character has their own way of speaking. Nobody explains what both already know; the past comes out in a fight or through an object.
+FOR THE CAMERA: write only what can be seen or heard. One clear subject at a time, mostly close-ups, medium shots and two-shots. At most 3 locations in an episode. Name the sounds that matter. Let a strong reaction have its own silent shot.
+Never copy existing shows. Everyone in romantic scenes is an adult.`;
 
 async function context(seasonId: string) {
   const db = await getDb();

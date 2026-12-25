@@ -10,7 +10,7 @@ export const online = Boolean(SB && KEY);
 const ROOT = path.join(process.env.STUDIO_DATA_DIR ?? path.join(process.cwd(), ".data"), "media");
 const auth = { authorization: `Bearer ${KEY}`, apikey: KEY ?? "" };
 
-const TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav" };
+const TYPES: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp4": "video/mp4", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4" };
 export const typeOf = (key: string) => TYPES[path.extname(key)] ?? "application/octet-stream";
 const KEY_SHAPE = /^[a-z]+\/[a-z0-9_-]+\.[a-z0-9]+$/i;
 
@@ -59,6 +59,9 @@ export async function load(key: string): Promise<Buffer> {
   if (!r.ok) throw new Error(`Reading the file failed (${r.status})`);
   return Buffer.from(await r.arrayBuffer());
 }
+
+/** Where a file is on this computer, for an editing program. Null online. */
+export const pathOf = (key: string) => (online ? null : localPath(key));
 
 /** Removes a file. A missing file is fine. */
 export async function drop(key: string) {
