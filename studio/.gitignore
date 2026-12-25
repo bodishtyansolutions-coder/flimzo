@@ -1,0 +1,10 @@
+/node_modules
+/.next/
+/models/*.onnx
+.data
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+/.studio.log

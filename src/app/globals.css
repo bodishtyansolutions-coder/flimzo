@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* the private studio is its own app */
+@source not "../../studio";
 
 @theme {
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, "SF Pro Display", sans-serif;
