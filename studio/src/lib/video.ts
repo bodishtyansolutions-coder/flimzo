@@ -24,9 +24,10 @@ export async function inTemp<T>(work: (dir: string) => Promise<T>) {
 
 /** Length of the picture in seconds, and whether the file has sound. Every frame is read, because headers and copied packets can be a few frames off. */
 export async function lengthOfFile(file: string) {
-  const { stderr } = await ffmpeg(["-i", file, "-map", "0:v:0", "-f", "null", "-"], 5);
-  const times = [...stderr.matchAll(/time=(\d+):(\d+):([\d.]+)/g)].pop();
-  return { seconds: times ? Number(times[1]) * 3600 + Number(times[2]) * 60 + Number(times[3]) : 0, sound: /Stream #0:\d+.*: Audio:/.test(stderr) };
+  // counts frames at 24 a second: the times ffmpeg prints mean different things in different versions
+  const { stderr } = await ffmpeg(["-i", file, "-map", "0:v:0", "-vf", "fps=24", "-f", "null", "-"], 5);
+  const frames = [...stderr.matchAll(/frame=\s*(\d+)/g)].pop();
+  return { seconds: frames ? Number(frames[1]) / 24 : 0, sound: /Stream #0:\d+.*: Audio:/.test(stderr) };
 }
 
 /** Still pictures spread over the clip, for the face check and the thumbnail. */

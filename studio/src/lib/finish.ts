@@ -167,7 +167,7 @@ export async function render(cut: Cut, step: (done: number) => Promise<void>): P
     const picture = (i: number, seconds: number) => {
       const [r, g, b] = tints[i];
       const n = Math.round(seconds * FPS);
-      return `fps=${FPS},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},setsar=1${r === 1 && g === 1 && b === 1 ? "" : `,colorchannelmixer=rr=${r}:gg=${g}:bb=${b}`},tpad=stop_mode=clone:stop=${n},trim=end_frame=${n},setpts=PTS-STARTPTS,fps=${FPS},format=yuv420p`;
+      return `fps=${FPS},scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},setsar=1${r === 1 && g === 1 && b === 1 ? "" : `,colorchannelmixer=rr=${r}:gg=${g}:bb=${b}`},tpad=stop_mode=clone:stop=${n},trim=end_frame=${n},setpts=PTS-STARTPTS,format=yuv420p`;
     };
     const voice = (i: number, seconds: number) => `aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${clips[i].volume},apad,atrim=end_sample=${Math.round(seconds * FPS) * (48000 / FPS)},asetpts=PTS-STARTPTS`;
     const input = (i: number, from: number) => {
@@ -176,7 +176,9 @@ export async function render(cut: Cut, step: (done: number) => Promise<void>): P
     };
     const list = pieces(clips);
     for (const [n, p] of list.entries()) {
-      const to = ["-r", String(FPS), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10", "-video_track_timescale", String(FPS * 512), ...PCM, at(`p${n}.mov`)];
+      // the exact number of frames, so that sound and picture stay together in every version of ffmpeg
+      const frames = Math.round((p.kind === "clip" ? p.to - p.from : p.seconds) * FPS);
+      const to = ["-r", String(FPS), "-frames:v", String(frames), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "10", "-video_track_timescale", String(FPS * 512), ...PCM, at(`p${n}.mov`)];
       if (p.kind === "clip") {
         const seconds = p.to - p.from;
         const a = input(p.i, p.from);
@@ -222,7 +224,7 @@ export async function render(cut: Cut, step: (done: number) => Promise<void>): P
     // 3. subtitles, grain and the final file
     const overlays: string[] = [];
     const film = [cut.grain ? `noise=alls=${cut.grain}:allf=t+u` : "", cut.endFade ? `fade=t=out:st=${Math.max(0, total - 0.6).toFixed(3)}:d=0.6` : ""].filter(Boolean).join(",") || "null";
-    const chain = [`[0:v:0]${film}[f]`];
+    const chain = [`[0:v:0]setpts=N/${FPS}/TB,${film}[f]`]; // even timing, whatever the joining left
     let last = "f";
     if (cut.subs !== "off")
       for (const [i, c] of cues(cut).entries()) {
@@ -234,8 +236,8 @@ export async function render(cut: Cut, step: (done: number) => Promise<void>): P
         chain.push(`[${last}][${i + 2}:v:0]overlay=x=${Math.round((W - s.width) / 2)}:y=${H - bottom - Math.round(s.height / 2)}:enable='gte(t,${c.from.toFixed(3)})*lt(t,${c.to.toFixed(3)})'[o${i}]`);
         last = `o${i}`;
       }
-    chain.push(`[${last}]fps=${FPS},format=yuv420p[v]`, `[1:a:0]volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=0.84:attack=1:release=80:level=false,aresample=48000[a]`);
-    await ffmpeg(["-i", at("joined.mov"), "-i", at("mix.wav"), ...overlays, "-filter_complex", chain.join(";"), "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "14M", "-bufsize", "28M", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", at("episode.mp4")], 20);
+    chain.push(`[${last}]format=yuv420p[v]`, `[1:a:0]volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=0.84:attack=1:release=80:level=false,aresample=48000[a]`);
+    await ffmpeg(["-i", at("joined.mov"), "-i", at("mix.wav"), ...overlays, "-filter_complex", chain.join(";"), "-map", "[v]", "-map", "[a]", "-r", String(FPS), "-frames:v", String(Math.round(total * FPS)), "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "14M", "-bufsize", "28M", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", at("episode.mp4")], 20);
     await step(0.95);
 
     const after = await loudness(at("episode.mp4"));

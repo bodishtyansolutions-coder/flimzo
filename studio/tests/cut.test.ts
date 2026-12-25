@@ -144,7 +144,7 @@ test("an episode goes from finished shots to one file", { timeout: 180_000 }, as
   if (process.env.KEEP_EPISODE) fs.copyFileSync(saved, process.env.KEEP_EPISODE);
   const { total } = timeline(edit.clips);
   const seen = await finish.look(file);
-  assert.ok(Math.abs(seen.length - total) < 0.1, `${seen.length} ${total}`);
+  assert.equal(Math.round(seen.length * 24), Math.round(total * 24)); // to the frame, on every version of ffmpeg
   assert.match(spawnSync(ffmpegPath as unknown as string, ["-i", saved]).stderr.toString(), /1080x1920.* 24 fps/);
   assert.ok(Math.abs(total - (4 + 3 + 2.5 - 0.5)) < 0.1 && lengthOf(edit.clips[2]) > 2.4);
   assert.ok(done.finished!.loudness! > -16 && done.finished!.loudness! < -12.5, String(done.finished!.loudness));
