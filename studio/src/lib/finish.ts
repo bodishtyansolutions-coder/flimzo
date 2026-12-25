@@ -113,6 +113,8 @@ export async function saveCut(episodeId: string, edit: Cut) {
 }
 
 // ── The finished file ──────────────────────────────────────
+// without this, text on a Mac ignores the font file and comes out in Helvetica
+process.env.PANGOCAIRO_BACKEND ??= "fontconfig";
 const QUIET = 21 * 60_000; // longer than any single step may take
 const PCM = ["-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"];
 const LOOK: Record<Exclude<SubStyle, "off">, { font: string; file: string; size: number }> = {

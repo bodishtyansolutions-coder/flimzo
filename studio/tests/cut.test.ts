@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -149,4 +150,15 @@ test("an episode goes from finished shots to one file", { timeout: 180_000 }, as
   assert.ok(Math.abs(total - (4 + 3 + 2.5 - 0.5)) < 0.1 && lengthOf(edit.clips[2]) > 2.4);
   assert.ok(done.finished!.loudness! > -16 && done.finished!.loudness! < -12.5, String(done.finished!.loudness));
   await d.delete(schema.episode).where(eq(schema.episode.id, episodeId));
+});
+
+test("subtitles use the font that ships with the studio", async () => {
+  // a font that is not found is replaced by the system's own, without an error
+  const width = async (font: string, fontfile?: string) => (await sharp({ text: { text: "You came back to me.", font: `${font} 54`, fontfile, dpi: 72, rgba: true } }).png().toBuffer({ resolveWithObject: true })).info.width;
+  const file = path.join(process.cwd(), "assets", "Geist-SemiBold.ttf");
+  const drawn = await finish.subtitle("You came back to me.", "clean", 1080, 1920);
+  const ours = await width("Geist SemiBold", file);
+  assert.equal(drawn.width - 2 * Math.round(54 * 0.6), ours);
+  assert.notEqual(ours, await width("Helvetica"));
+  assert.notEqual(ours, await width("No Such Font"));
 });
