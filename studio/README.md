@@ -64,6 +64,26 @@ With "Match earlier shots" on, each shot of a scene also gets one or two picture
 
 "Edit the episode" on the script page puts the newest finished shots of every scene in order, with subtitles from the dialogue. Trim by dragging the edges, split, reorder, dissolve, add music, then press "Make the episode". ffmpeg builds one 1080p file at 24 frames a second, sets the loudness to -14 LUFS, lowers music under speech, matches colours inside a scene, and checks the result for black, frozen and silent parts. The edit is `src/lib/cut.ts` (shared, no server code), the rendering `src/lib/finish.ts`. The XML download opens in DaVinci Resolve and Premiere Pro and points to the clips on this computer.
 
+## Places from Blender
+
+When Blender is installed on this computer, the studio builds eight places with it (`blender/studio.py`): castle, city, forest, sea, great hall, office, night club and mountains, with weather, fog, bats, fire and smoke. It makes location pictures and opening views, and takes empty wide shots by itself. Shots with people stay with the video models. Surfaces come from Poly Haven and are downloaded once. On a MacBook Air M1 a picture takes 7 to 21 seconds and a second of film 1 to 2 minutes. It runs as its own program and never touches an open Blender window.
+
+## Sound, voices, sharpening
+
+`src/lib/work.ts` is the queue, `src/lib/soundplan.ts` decides what an episode needs: a steady sound for each location, the lines that start with `Sound:`, and the theme of the person seen most. A sound is made once and reused. "Locked voices" on a finished shot speaks the lines again in the characters' voices and moves the lips to match; the first clip stays. Sharpening keeps the original too. Prices are in `src/lib/prices.ts`.
+
+## Subtitles and Theater Suite
+
+"Exact subtitle timing" listens to each clip on this computer (the model is downloaded once, about 80 MB) and takes only the times from it, never the words. Translations are separate WebVTT files. "Send as a draft" uploads the episode without burned-in subtitles, its picture and every language to Theater Suite. It needs the site's `STUDIO_IMPORT_SECRET` as the Flimza key. `FLIMZA_URL` points to another site for testing.
+
+## Autopilot
+
+Takes episodes one at a time from script to finished file, inside an amount per episode (`src/lib/pilot.ts`). It stops and asks when characters are not locked, when a shot fails or a face does not match, and before a step that would go over the amount. It never publishes.
+
+## ComfyUI on RunPod
+
+Paste a workflow exported for the API in Connections, with `{{prompt}}` and the other placeholders. It runs on your serverless endpoint, stops after 15 minutes at the latest, and books the real card time.
+
 Work taken from open source projects is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Put it online

@@ -43,6 +43,13 @@
       "when": 1798201446962,
       "tag": "0005_absurd_snowbird",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798202369496,
+      "tag": "0006_sudden_abomination",
+      "breakpoints": true
     }
   ]
 }

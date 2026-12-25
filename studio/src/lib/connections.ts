@@ -1,6 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { findBlender } from "./blender";
+import { getComfy } from "./comfy";
 import { getDb, schema } from "./db";
 import { PROVIDERS, type ProviderId } from "./models";
 import { seal, unseal } from "./secret";
@@ -31,8 +32,11 @@ export async function saveKey(provider: ProviderId, key: string) {
 /** Everything that can make clips right now: services with a working key, and Blender when it is installed. */
 export async function connected(): Promise<string[]> {
   const rows = (await (await getDb()).select().from(schema.connection)).filter((c) => c.status === "ok").map((c) => c.provider);
-  return (await findBlender()) ? [...rows, "blender"] : rows;
+  return [...rows, ...((await findBlender()) ? ["blender"] : []), ...(rows.includes("runpod") && (await getComfy()) ? ["comfy"] : [])];
 }
+
+/** The public site that finished episodes go to. */
+export const SITE = (process.env.FLIMZA_URL ?? "https://www.flimza.com").replace(/\/$/, "");
 
 type Probe = { url: string; init?: RequestInit; read?: (body: unknown) => string };
 const bearer = (key: string) => ({ headers: { authorization: `Bearer ${key}` } });
@@ -65,6 +69,11 @@ function probe(provider: ProviderId, key: string): Probe {
       return { url: "https://api.wavespeed.ai/api/v3/balance", init: bearer(key), read: (b) => (typeof pick(b, "data", "balance") === "number" ? `Credit left: $${(pick(b, "data", "balance") as number).toFixed(2)}` : "") };
     case "google":
       return { url: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", init: { headers: { "x-goog-api-key": key } } };
+    case "fish":
+      return { url: "https://api.fish.audio/wallet/self/api-credit", init: bearer(key), read: (b) => (pick(b, "credit") === undefined ? "" : `Credit left: $${Number(pick(b, "credit")).toFixed(2)}`) };
+    case "flimza":
+      // an empty list: a good key gets "nothing to upload", a wrong one gets 401
+      return { url: `${SITE}/api/studio/uploads`, init: { method: "POST", headers: { ...bearer(key).headers, "content-type": "application/json" }, body: JSON.stringify({ files: [] }) } };
     case "runpod":
       return {
         url: "https://api.runpod.io/graphql",
@@ -89,8 +98,9 @@ export async function testKey(provider: ProviderId) {
     const r = await fetch(p.url, { ...p.init, signal: AbortSignal.timeout(15000), cache: "no-store" });
     const badKey = r.status === 401 || r.status === 403 || (provider === "google" && r.status === 400);
     if (badKey) message = "The service did not accept this key";
+    else if (provider === "flimza" && r.status === 404) message = "The site does not have this door yet. It opens when the Theater Suite update is live.";
     else if (r.status === 402) message = "The key works, but the account has no credit";
-    else if (r.ok || (provider === "minimax" && (r.status === 400 || r.status === 404))) {
+    else if (r.ok || (provider === "minimax" && (r.status === 400 || r.status === 404)) || (provider === "flimza" && r.status === 400)) {
       message = p.read && r.ok ? p.read(await r.json().catch(() => null)) : "";
       status = "ok";
     } else message = `The service answered with error ${r.status}. Try again later.`;

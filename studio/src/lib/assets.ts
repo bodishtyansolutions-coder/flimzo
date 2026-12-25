@@ -72,7 +72,7 @@ export async function setVoice(assetId: string, body: Buffer) {
   const mp3 = head.toString("latin1", 0, 3) === "ID3" || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0);
   if (!wav && !mp3) throw new Error("Use an MP3 or WAV file, 2 to 15 seconds long");
   const voiceKey = await save(`voices/${newId("voice")}.${wav ? "wav" : "mp3"}`, body);
-  await db.update(schema.asset).set({ voiceKey }).where(eq(schema.asset.id, assetId));
+  await db.update(schema.asset).set({ voiceKey, voiceModel: null }).where(eq(schema.asset.id, assetId));
   if (a.voiceKey) await drop(a.voiceKey);
 }
 

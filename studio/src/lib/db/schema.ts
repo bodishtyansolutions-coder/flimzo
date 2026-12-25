@@ -61,6 +61,7 @@ export const season = studio.table(
     summary: text("summary").notNull().default(""),
     twist: text("twist").notNull().default(""),
     planned: integer("planned").notNull().default(60),
+    site: text("site"), // the series on Flimza its episodes are sent to
     reading: jsonb("reading").$type<Reading & { at: string }>(), // what the writing team says about the whole plan
   },
   (t) => [uniqueIndex("season_number_idx").on(t.seriesId, t.number)],
@@ -93,6 +94,7 @@ export const asset = studio.table(
     lighting: text("lighting").notNull().default(""), // locations
     voice: text("voice").notNull().default(""), // characters
     voiceKey: text("voice_key"), // voice sample file
+    voiceModel: text("voice_model"), // the same voice at Fish Audio, made from the sample
     recipe: jsonb("recipe").$type<Partial<Recipe>>(), // locations: what Blender builds for it
     lockedAt: at("locked_at"),
     face: jsonb("face").$type<number[]>(), // the locked face, as numbers
@@ -232,6 +234,7 @@ export const take = studio.table(
     progress: integer("progress"),
     usd: doublePrecision("usd").notNull().default(0),
     videoKey: text("video_key"),
+    sharpKey: text("sharp_key"), // the sharpened clip, used in finished episodes
     posterKey: text("poster_key"),
     faceScore: doublePrecision("face_score"),
     faces: jsonb("faces").$type<{ assetId: string; name: string; score: number | null }[]>().notNull().default([]),
@@ -266,7 +269,7 @@ export const preset = studio.table("preset", {
   createdAt: at("created_at").notNull().defaultNow(),
 });
 
-export type FinishedEpisode = { fileKey: string; at: string; seconds: number; loudness: number | null; findings: Finding[] };
+export type FinishedEpisode = { fileKey: string; webKey?: string; posterKey?: string; at: string; seconds: number; loudness: number | null; findings: Finding[] };
 
 /** The edit of an episode and its latest finished file. */
 export const cut = studio.table("cut", {
@@ -277,6 +280,7 @@ export const cut = studio.table("cut", {
   note: text("note").notNull().default(""),
   finished: jsonb("finished").$type<FinishedEpisode>(),
   beatAt: at("beat_at"), // last sign of life while a file is being made
+  sent: jsonb("sent").$type<{ at: string; fileKey: string; review: string; languages: string[] }>(), // the draft in Theater Suite
 });
 
 /** Every amount the studio spends, at list price. */
@@ -305,3 +309,75 @@ export const gpuSample = studio.table(
   },
   (t) => [index("gpu_sample_idx").on(t.gpu, t.at)],
 );
+
+export type SoundUse = "theme" | "place" | "effect" | "music";
+/** Sounds that can be used again: a theme per character or place, the steady sound of a place, effects. */
+export const sound = studio.table(
+  "sound",
+  {
+    id: text("id").primaryKey(),
+    use: text("use").$type<SoundUse>().notNull(),
+    seriesId: text("series_id").references(() => series.id, { onDelete: "cascade" }),
+    assetId: text("asset_id").references(() => asset.id, { onDelete: "cascade" }), // whose theme, or which place
+    name: text("name").notNull(),
+    prompt: text("prompt").notNull(),
+    fileKey: text("file_key").notNull(),
+    length: doublePrecision("length").notNull(),
+    beats: jsonb("beats").$type<number[]>().notNull().default([]),
+    createdAt: at("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("sound_use_idx").on(t.use, t.createdAt)],
+);
+
+export type WorkInput =
+  | { kind: "sound"; use: SoundUse; prompt: string; seconds: number; name: string; seriesId: string | null; assetId: string | null }
+  | { kind: "voice"; takeId: string }
+  | { kind: "sharpen"; takeId: string };
+/** Sounds, voices and sharpening being made at a service. */
+export const work = studio.table(
+  "work",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").$type<WorkInput["kind"]>().notNull(),
+    title: text("title").notNull(),
+    input: jsonb("input").$type<WorkInput>().notNull(),
+    state: text("state").$type<"waiting" | "sending" | "working" | "done" | "failed">().notNull().default("waiting"),
+    jobId: text("job_id"),
+    fileKey: text("file_key"), // a voice track on its way to the lip-sync
+    usd: doublePrecision("usd").notNull().default(0),
+    note: text("note").notNull().default(""),
+    nextAt: at("next_at").notNull().defaultNow(),
+    lockedUntil: at("locked_until"),
+    createdAt: at("created_at").notNull().defaultNow(),
+    finishedAt: at("finished_at"),
+  },
+  (t) => [index("work_state_idx").on(t.state, t.nextAt)],
+);
+
+/** Subtitles in another language. Kept by the original words, so moving a clip does not lose them. */
+export const translation = studio.table(
+  "translation",
+  {
+    episodeId: text("episode_id").notNull().references(() => episode.id, { onDelete: "cascade" }),
+    lang: text("lang").notNull(),
+    words: jsonb("words").$type<Record<string, string>>().notNull(),
+    at: at("at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.episodeId, t.lang] })],
+);
+
+export type PilotStep = "film" | "wait" | "cut" | "sound" | "sharpen" | "make" | "languages" | "send";
+export type PilotPlan = { model: string; budget: number; sound: boolean; sharpen: boolean; languages: boolean; send: boolean; opening: boolean };
+/** Autopilot: takes an episode from its script to a finished file, inside a budget. */
+export const pilot = studio.table("pilot", {
+  episodeId: text("episode_id").primaryKey().references(() => episode.id, { onDelete: "cascade" }),
+  state: text("state").$type<"waiting" | "working" | "needs_you" | "done" | "stopped">().notNull().default("waiting"),
+  step: text("step").$type<PilotStep>().notNull().default("film"),
+  plan: jsonb("plan").$type<PilotPlan>().notNull(),
+  spent: doublePrecision("spent").notNull().default(0),
+  note: text("note").notNull().default(""),
+  queuedAt: at("queued_at").notNull().defaultNow(),
+  startedAt: at("started_at"),
+  nextAt: at("next_at").notNull().defaultNow(),
+  lockedUntil: at("locked_until"),
+});

@@ -23,7 +23,7 @@ export type CutClip = {
   speech: [number, number][]; // where someone talks
   tint: [number, number, number]; // average colour
 };
-export type Sound = { key: string; name: string; fileKey: string; length: number; at: number; volume: number; duck: boolean; loop: boolean; beats: number[] };
+export type Sound = { key: string; name: string; fileKey: string; length: number; at: number; to?: number; volume: number; duck: boolean; loop: boolean; beats: number[] };
 export type SubStyle = "clean" | "strong" | "boxed" | "off";
 export type Cut = { clips: CutClip[]; sounds: Sound[]; subs: SubStyle; match: boolean; grain: number; endFade: boolean; ratio: "9:16" | "16:9" | "1:1" };
 export const EMPTY_CUT: Cut = { clips: [], sounds: [], subs: "clean", match: true, grain: 0, endFade: true, ratio: "9:16" };
@@ -227,6 +227,6 @@ export function toXml(cut: Cut, title: string, url: (key: string) => string) {
   // dissolves overlap two clips, so clips alternate between two tracks
   const tracks = [0, 1].map((t) => cut.clips.map((c, i) => ({ c, i })).filter(({ i }) => i % 2 === t));
   const place = (kind: string) => tracks.map((list) => `<track>${list.map(({ c, i }) => item(kind, i, c.name, n(starts[i]), n(starts[i] + lengthOf(c)), n(c.in), n(c.in) + n(lengthOf(c)), file(c.videoKey, c.name, c.length, true))).join("")}</track>`).join("");
-  const sounds = cut.sounds.map((s, i) => `<track>${item("s", i, s.name, n(s.at), Math.min(n(total), n(s.at + s.length)), 0, Math.min(n(total) - n(s.at), n(s.length)), file(s.fileKey, s.name, s.length, false))}</track>`).join("");
+  const sounds = cut.sounds.map((s, i) => `<track>${item("s", i, s.name, n(s.at), Math.min(n(s.to ?? total), n(s.at + s.length)), 0, Math.min(n(s.to ?? total) - n(s.at), n(s.length)), file(s.fileKey, s.name, s.length, false))}</track>`).join("");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE xmeml>\n<xmeml version="5"><sequence id="episode"><name>${esc(title)}</name><duration>${n(total)}</duration>${rate}<media><video><format><samplecharacteristics><width>${w}</width><height>${h}</height>${rate}</samplecharacteristics></format>${place("v")}</video><audio>${place("a")}${sounds}</audio></media></sequence></xmeml>\n`;
 }

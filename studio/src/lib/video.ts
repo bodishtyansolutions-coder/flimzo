@@ -10,7 +10,8 @@ const run = promisify(execFile);
 export async function ffmpeg(args: string[], minutes = 2) {
   const bin = process.env.FFMPEG_PATH ?? ((await import("ffmpeg-static")).default as unknown as string | null);
   if (!bin) throw new Error("The video tool is missing on this server");
-  return run(bin, ["-hide_banner", "-nostdin", "-y", ...args], { maxBuffer: 8 << 20, timeout: minutes * 60_000 });
+  // no job may fill the disk or outlive its time, whatever goes wrong
+  return run(bin, ["-hide_banner", "-nostdin", "-y", ...args.slice(0, -1), "-fs", "12G", args.at(-1)!], { maxBuffer: 8 << 20, timeout: minutes * 60_000, killSignal: "SIGKILL" });
 }
 
 export async function inTemp<T>(work: (dir: string) => Promise<T>) {

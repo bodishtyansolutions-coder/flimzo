@@ -6,6 +6,7 @@ import { SeriesPlan } from "@/components/series";
 import { PresetsProvider } from "@/components/look";
 import { getPresets } from "@/lib/library";
 import { getDb, schema } from "@/lib/db";
+import { connected } from "@/lib/connections";
 import { brief } from "@/lib/room";
 import { getLimits } from "@/lib/settings";
 
@@ -26,6 +27,7 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
   const reviews = ids.length ? await db.select().from(schema.review).where(inArray(schema.review.episodeId, ids)) : [];
   const everywhere = seasons.length ? await db.select({ seasonId: schema.episode.seasonId, number: schema.episode.number, scenes: sql<number>`count(${schema.scene.id})::int` }).from(schema.episode).leftJoin(schema.scene, eq(schema.scene.episodeId, schema.episode.id)).where(inArray(schema.episode.seasonId, seasons.map((x) => x.id))).groupBy(schema.episode.id) : [];
   const [writer] = await db.select().from(schema.connection).where(eq(schema.connection.provider, "deepseek"));
+  const pilots = ids.length ? await db.select().from(schema.pilot).where(inArray(schema.pilot.episodeId, ids)).orderBy(asc(schema.pilot.queuedAt)) : [];
   return (
     <PresetsProvider value={await getPresets()}>
       <Link href="/series" className="text-soft hover:text-white">← Series</Link>
@@ -38,6 +40,8 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
         paidOn={(await getLimits()).paidOn}
         have={{ people: assets.filter((a) => a.type === "character"), places: assets.filter((a) => a.type === "location"), seasons: seasons.map((x) => x.number), episodes: everywhere.map((e) => ({ season: seasons.find((x) => x.id === e.seasonId)!.number, number: e.number, scenes: Number(e.scenes) })) }}
         assets={assets}
+        connected={await connected()}
+        pilots={pilots.map((p) => { const e = episodes.find((x) => x.id === p.episodeId)!; return { episodeId: p.episodeId, number: e.number, title: e.title, state: p.state, step: p.step, note: p.note, spent: p.spent, budget: p.plan.budget }; })}
         canWrite={writer?.status === "ok"}
       />
     </PresetsProvider>

@@ -9,6 +9,7 @@ import type { Direction } from "@/lib/direction";
 import type { Reading } from "@/lib/db/schema";
 import type { Have } from "@/lib/script-file";
 import { LookBar } from "./look";
+import { Autopilot, type PilotRow } from "./pilot";
 import { ImportScripts, Score, SeasonTeam, type Brief } from "./team";
 import { Field, Note, useAct } from "./ui";
 
@@ -27,11 +28,11 @@ export function NewSeries() {
 }
 
 type Series = { id: string; title: string; motto: string; logline: string; story: string; style: string; rules: string; direction: Direction };
-type Season = { id: string; number: number; title: string; tagline: string; summary: string; twist: string; planned: number; reading: (Reading & { at: string }) | null };
+type Season = { id: string; number: number; title: string; tagline: string; summary: string; twist: string; planned: number; site: string | null; reading: (Reading & { at: string }) | null };
 type Episode = { id: string; number: number; title: string; hook: string; outline: string; cliffhanger: string; cast: string[]; scenes: number; review: Brief | null };
 type Look = { id: string; name: string; type: "character" | "location" };
 
-export function SeriesPlan({ series, seasons, season, episodes, assets, canWrite, paidOn, have }: { series: Series; seasons: Season[]; season: Season | null; episodes: Episode[]; assets: Look[]; canWrite: boolean; paidOn: boolean; have: Have }) {
+export function SeriesPlan({ series, seasons, season, episodes, assets, canWrite, paidOn, have, connected, pilots }: { connected: string[]; pilots: PilotRow[]; series: Series; seasons: Season[]; season: Season | null; episodes: Episode[]; assets: Look[]; canWrite: boolean; paidOn: boolean; have: Have }) {
   const router = useRouter();
   const { busy, run, note } = useAct();
   const people = assets.filter((a) => a.type === "character");
@@ -62,6 +63,7 @@ export function SeriesPlan({ series, seasons, season, episodes, assets, canWrite
           </div>
           {!canWrite && <p className="mt-1 text-[0.8125rem] text-mute">Connect DeepSeek to have episodes drafted from the season story.</p>}
           {episodes.length > 0 && <SeasonTeam key={`${season.id}-${episodes.length}`} seasonId={season.id} episodes={episodes} reading={season.reading} connected={canWrite} paidOn={paidOn} />}
+          {season && <Autopilot key={`auto-${season.id}`} seasonId={season.id} site={season.site ?? ""} episodes={episodes} rows={pilots} connected={connected} paidOn={paidOn} />}
           {!episodes.length ? <p className="panel mt-3 px-5 py-10 text-center text-soft">No episodes yet. Add the first one.</p> : (
             <>
               <ol className="mt-3 grid gap-3 lg:grid-cols-2">

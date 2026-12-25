@@ -1,10 +1,10 @@
 "use client";
-import { ArrowClockwise, ArrowRight, Check, Heart, Pause, Play, SlidersHorizontal, Stop, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowRight, Check, Heart, Microphone, Pause, Play, SlidersHorizontal, Stop, WarningCircle, X } from "@phosphor-icons/react";
 import clsx from "clsx";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { acceptShot, endOfClip, likeClip, pauseAll, pauseShot, retryShot, stopShot, type Result } from "@/lib/actions";
+import { acceptShot, endOfClip, likeClip, pauseAll, pauseShot, replaceVoices, retryShot, stopShot, type Result } from "@/lib/actions";
 import type { Live as Data, LiveShot } from "@/lib/live";
 import { usd } from "@/lib/format";
 import { Note } from "./ui";
@@ -166,7 +166,7 @@ export function ShotSheet({ s, faceMin, onClose, ask }: { s: LiveShot; faceMin: 
   const run = async (work: () => Promise<Result>, done?: (r: Extract<Result, { ok: true }>) => void) => {
     setBusy(true);
     const r = await work().catch((): Result => ({ ok: false, error: "The studio could not be reached. Try again." }));
-    setNote(r.ok ? null : { ok: false, text: r.error });
+    setNote(r.ok ? (r.message ? { ok: true, text: r.message } : null) : { ok: false, text: r.error });
     if (r.ok) done?.(r);
     await ask();
     setBusy(false);
@@ -206,6 +206,7 @@ export function ShotSheet({ s, faceMin, onClose, ask }: { s: LiveShot; faceMin: 
             {s.takeId && s.video && <button className="btn" disabled={busy} onClick={() => run(() => endOfClip(s.takeId!), (r) => router.push(`/create?from=${s.id}&start=${r.id}`))}><ArrowRight size={16} aria-hidden /> Continue from the end</button>}
             <button className="btn" onClick={() => router.push(`/create?from=${s.id}`)}><SlidersHorizontal size={16} aria-hidden /> Open in Create</button>
             {s.status === "needs_you" && s.video && <button className="btn btn-main" disabled={busy} onClick={() => run(() => acceptShot(s.id))}><Check size={16} weight="bold" aria-hidden /> Use this clip</button>}
+            {ended && s.takeId && s.video && /^.* says: "/m.test(s.prompt) && <button className="btn" title="Speaks the lines again in the locked voices and moves the lips to match. Needs Fish Audio and WaveSpeed." disabled={busy} onClick={() => run(() => replaceVoices(s.takeId!, `${s.batch}, shot ${s.number}`))}><Microphone size={16} aria-hidden /> Locked voices</button>}
             {ended && <button className="btn" disabled={busy} onClick={() => run(() => retryShot(s.id, prompt === s.prompt ? undefined : prompt))}><ArrowClockwise size={16} aria-hidden /> Make it again</button>}
             {s.status === "waiting" && <button className="btn" disabled={busy} onClick={() => run(() => pauseShot(s.id, !s.paused))}>{s.paused ? <Play size={16} weight="fill" aria-hidden /> : <Pause size={16} weight="fill" aria-hidden />} {s.paused ? "Resume" : "Pause"}</button>}
             {!ended && <button className="btn" disabled={busy} onClick={() => run(() => stopShot(s.id))}><Stop size={16} weight="fill" aria-hidden /> Stop</button>}

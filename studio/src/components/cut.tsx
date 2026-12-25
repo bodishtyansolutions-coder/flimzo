@@ -3,10 +3,23 @@ import { ArrowLeft, ArrowRight, DownloadSimple, FilmReel, MusicNotes, Pause, Pla
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { assembleCut, clipOf, makeEpisode, saveCut } from "@/lib/actions";
+import { assembleCut, clipOf, makeEpisode, makeSounds, placeSounds, saveCut, saveLanguages, saveSite, sendToSite, sharpenClips, timeSubtitles, translateSubtitles } from "@/lib/actions";
 import { checkCut, cues, FPS, frame, lengthOf, onBeat, overlap, round, SIZE, tighten, timeline, type Cut, type CutClip, type Finding, type Join, type Sound, type SubStyle } from "@/lib/cut";
 import type { LibraryClip } from "@/lib/library";
+import { usd } from "@/lib/format";
+import { languageName } from "@/lib/languages";
+import type { WorkRow } from "@/lib/work";
+import { WorkList } from "./sounds";
 import { Note, useAct } from "./ui";
+
+export type Extras = {
+  connected: string[];
+  sound: { ready: number; total: number; making: number; missing: string[]; usd: number };
+  sharp: { open: { takeId: string; name: string }[]; usd: number; done: number };
+  languages: { lang: string; name: string; ready: boolean }[];
+  site: { seasonId: string; series: string; sent: { at: string; review: string; languages: string[]; current: boolean } | null };
+  work: WorkRow[];
+};
 
 type Finished = { url: string; at: string; seconds: number; loudness: number | null; findings: Finding[] };
 type Job = { state: "idle" | "working" | "failed"; progress: number; note: string };
@@ -16,7 +29,7 @@ const JOINS: { id: Join; name: string }[] = [{ id: "cut", name: "Cut" }, { id: "
 const SUBS: { id: SubStyle; name: string }[] = [{ id: "clean", name: "Clean" }, { id: "strong", name: "Strong" }, { id: "boxed", name: "Boxed" }, { id: "off", name: "Off" }];
 const newKey = () => `k${crypto.randomUUID().replace(/-/g, "").slice(0, 18)}`;
 
-export function CutRoom({ episode, start, job, finished, library, local }: { episode: { id: string; number: number; title: string }; start: Cut; job: Job; finished: Finished | null; library: LibraryClip[]; local: boolean }) {
+export function CutRoom({ episode, start, job, finished, library, local, extras }: { extras: Extras; episode: { id: string; number: number; title: string }; start: Cut; job: Job; finished: Finished | null; library: LibraryClip[]; local: boolean }) {
   const router = useRouter();
   const { busy, run, note, setNote } = useAct();
   const [cut, setCut] = useState(start);
@@ -87,6 +100,8 @@ export function CutRoom({ episode, start, job, finished, library, local }: { epi
   };
   const collect = () => run(() => assembleCut(episode.id), (r) => { change({ clips: r.clips!, ratio: r.ratio! }); pick(r.clips![0].key); player.seek(0); });
   const findings = checkCut(cut);
+  const { connected } = extras;
+  const arrange = () => run(() => placeSounds(episode.id, { clips: latest.current.clips }), (r) => change((c) => ({ sounds: [...c.sounds.filter((s) => !s.key.startsWith("auto-")), ...r.sounds!] })));
   const music = cut.sounds.find((s) => s.beats.length > 4);
 
   const upload = (file: File) =>
@@ -172,6 +187,13 @@ export function CutRoom({ episode, start, job, finished, library, local }: { epi
                   <h2 className="font-semibold">Music and sounds</h2>
                   <label className="btn ml-auto cursor-pointer focus-within:outline-2 focus-within:outline-accent"><MusicNotes size={16} aria-hidden /> Add a sound<input type="file" accept=".mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} /></label>
                 </div>
+                {extras.sound.total > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-raised p-3">
+                    <p className="min-w-48 flex-1 text-soft">The script asks for <span className="num">{extras.sound.total}</span> sounds, <span className="num">{extras.sound.ready}</span> {extras.sound.ready === 1 ? "is" : "are"} ready{extras.sound.making > 0 && <>, <span className="num">{extras.sound.making}</span> being made</>}.{extras.sound.missing.length > 0 && <span className="block text-[0.8125rem] text-mute">Missing: {extras.sound.missing.join(", ")}</span>}</p>
+                    {extras.sound.missing.length > 0 && <button className="btn" disabled={busy || !connected.includes("wavespeed")} title={connected.includes("wavespeed") ? undefined : "Connect WaveSpeed first, or add your own files on the Sounds page"} onClick={() => run(() => makeSounds(episode.id, cut))}>Make the missing, {usd(extras.sound.usd)}</button>}
+                    {extras.sound.ready > 0 && <button className="btn btn-main" disabled={busy} onClick={arrange}>Place them for me</button>}
+                  </div>
+                )}
                 <ul className="mt-1 divide-y divide-line">
                   {cut.sounds.map((s) => (
                     <li key={s.key} className="flex flex-wrap items-end gap-x-5 gap-y-2 py-3">
@@ -194,9 +216,12 @@ export function CutRoom({ episode, start, job, finished, library, local }: { epi
             <button className="btn" disabled={!canSplit} onClick={split}><Scissors size={16} aria-hidden /> Split here</button>
             <button className="btn" onClick={() => { const clips = tighten(cut.clips); const off = timeline(cut.clips).total - timeline(clips).total; if (off > 0.04) change({ clips }); setNote({ ok: true, text: off > 0.04 ? `${off.toFixed(1)} s of waiting removed. Pauses between lines were kept.` : "Nothing to tighten" }); }}>Tighten the talking</button>
             {music && <button className="btn" onClick={() => { const r = onBeat(cut.clips, music); if (r.moved) change({ clips: r.clips }); setNote({ ok: true, text: r.moved ? `${r.moved} ${r.moved === 1 ? "cut" : "cuts"} moved to the beat of ${music.name}` : "No cut is close enough to a beat" }); }}>Cut on the beat</button>}
+            <button className="btn" disabled={busy || !cut.clips.some((c) => c.subs.length)} title="Listens to every clip on this computer, for free" onClick={() => run(() => timeSubtitles({ clips: cut.clips }), (r) => change((c) => ({ clips: c.clips.map((x) => { const y = r.clips!.find((z) => z.key === x.key); return y ? { ...x, subs: y.subs } : x; }) })))}>Exact subtitle timing</button>
+            {extras.sharp.open.length > 0 && connected.includes("wavespeed") && <button className="btn" disabled={busy} onClick={() => run(() => sharpenClips(extras.sharp.open))}>Sharpen {extras.sharp.open.length} {extras.sharp.open.length === 1 ? "clip" : "clips"}, {usd(extras.sharp.usd)}</button>}
             <button className="btn btn-quiet" disabled={busy} onClick={collect}>Start over from the script</button>
             <Note note={note} />
           </div>
+          <WorkList work={extras.work} />
           {findings.length > 0 && <Findings title="Check before you make it" list={findings} onGo={(f) => { if (f.clip !== undefined) pick(cut.clips[f.clip].key); player.seek(f.at ?? 0); }} />}
         </>
       )}
@@ -218,8 +243,51 @@ export function CutRoom({ episode, start, job, finished, library, local }: { epi
           </div>
         </section>
       )}
+      {cut.clips.length > 0 && <Release episode={episode} extras={extras} finished={Boolean(finished)} />}
       {adding && <AddClip library={library} busy={busy} note={note} onClose={() => setAdding(false)} onAdd={(takeId) => run(() => clipOf(takeId), (r) => { const [c] = r.clips!; change(({ clips }) => { const at = clips.findIndex((x) => x.key === picked) + 1 || clips.length; return { clips: [...clips.slice(0, at), c, ...clips.slice(at)] }; }); pick(c.key); setAdding(false); })} />}
     </div>
+  );
+}
+
+// ── Languages and delivery ─────────────────────────────────
+function Release({ episode, extras, finished }: { episode: { id: string }; extras: Extras; finished: boolean }) {
+  const { busy, run, note } = useAct();
+  const [code, setCode] = useState("");
+  const [series, setSeries] = useState(extras.site.series);
+  const { languages, connected, site } = extras;
+  const open = languages.filter((l) => !l.ready).length;
+  const codes = languages.map((l) => l.lang);
+  return (
+    <section className="mt-8 grid gap-5 border-t border-line pt-6 lg:grid-cols-2" aria-label="Languages and Theater Suite">
+      <div>
+        <h2 className="text-lg font-semibold">Subtitle languages</h2>
+        <p className="mt-1 max-w-prose text-soft">Separate files, so viewers choose on Flimza. English comes from the edit.</p>
+        <ul className="mt-3 flex flex-wrap gap-1.5">
+          {languages.map((l) => (
+            <li key={l.lang} className="flex h-9 items-center rounded-lg border border-line pl-3">
+              {l.ready ? <a className="hover:underline" href={`/api/cut/${episode.id}?as=vtt&lang=${l.lang}`} title="Download">{l.name}</a> : <span className="text-mute">{l.name}</span>}
+              <button className="grid size-9 place-items-center text-mute hover:text-white" aria-label={`Remove ${l.name}`} disabled={busy} onClick={() => run(() => saveLanguages(codes.filter((c) => c !== l.lang)))}><X size={13} /></button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button className="btn" disabled={busy || !open || !connected.includes("deepseek")} title={connected.includes("deepseek") ? undefined : "Connect DeepSeek first"} onClick={() => run(() => translateSubtitles(episode.id))}>{busy ? "Working" : open ? `Translate ${open} ${open === 1 ? "language" : "languages"}` : "All translated"}</button>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (code.trim()) run(() => saveLanguages([...codes, code.trim()]), () => setCode("")); }}><input aria-label="Language code" className="field !w-28" placeholder="nl" value={code} onChange={(e) => setCode(e.target.value)} /><button className="btn btn-quiet" disabled={busy || !code.trim()}>Add{code.trim() && languageName(code.trim()) !== code.trim() ? ` ${languageName(code.trim())}` : ""}</button></form>
+        </div>
+        {!connected.includes("deepseek") && <p className="mt-2 text-[0.8125rem] text-mute">Translating needs DeepSeek in Connections. An episode costs about a cent.</p>}
+      </div>
+      <div>
+        <h2 className="text-lg font-semibold">Theater Suite</h2>
+        <p className="mt-1 max-w-prose text-soft">Sends the episode, its picture and the subtitles as a draft. Publishing stays with you.</p>
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <label className="block"><span className="label">Series on Flimza</span><input className="field !w-48" value={series} placeholder="dracula" onChange={(e) => setSeries(e.target.value)} /></label>
+          <button className="btn btn-main" disabled={busy || !finished || !series.trim() || !connected.includes("flimza")} onClick={() => run(async () => { if (series !== site.series) { const r = await saveSite(site.seasonId, series); if (!r.ok) return { ok: false, error: "Write the short name of the series on Flimza, such as dracula" }; } return sendToSite(episode.id); })}>{busy ? "Working" : site.sent ? "Send again" : "Send as a draft"}</button>
+        </div>
+        {site.sent && <p className="mt-2 text-soft"><a className="underline underline-offset-2 hover:text-white" href={site.sent.review} target="_blank" rel="noreferrer">Open the draft</a> with {site.sent.languages.length} {site.sent.languages.length === 1 ? "language" : "languages"}.{!site.sent.current && " The episode was made again since then."}</p>}
+        {!connected.includes("flimza") ? <p className="mt-2 text-[0.8125rem] text-mute">Add the Flimza key in Connections first.</p> : !finished && <p className="mt-2 text-[0.8125rem] text-mute">Make the episode first.</p>}
+      </div>
+      <div className="lg:col-span-2"><Note note={note} /></div>
+    </section>
   );
 }
 
@@ -255,7 +323,7 @@ function usePlayer(cut: Cut) {
       const a = audios.current.get(s.key);
       if (!a) continue;
       const t = time - s.at;
-      const on = playing && t >= 0 && (s.loop || t < s.length) && time < total;
+      const on = playing && t >= 0 && (s.loop || t < s.length) && time < Math.min(total, s.to ?? total);
       const quiet = s.duck && talk.some(([x, y]) => time > x - 0.1 && time < y + 0.3);
       a.volume = Math.min(1, s.volume * (quiet ? 0.35 : 1));
       if (!on) a.pause();
@@ -364,7 +432,7 @@ function Strip({ cut, starts, total, picked, time, findings, onPick, onTrim, onD
               );
             })}
           </ol>
-          {cut.sounds.map((s) => { const plays = Math.min(total - s.at, s.loop ? Infinity : s.length); return plays > 0 && <div key={s.key} className="relative mt-1 h-6"><div className="absolute h-full truncate rounded bg-accent/30 px-2 text-[0.6875rem] leading-6" style={{ left: s.at * px, width: Math.max(4, plays * px) }}>{s.name}</div></div>; })}
+          {cut.sounds.map((s) => { const plays = Math.min((s.to ?? total) - s.at, total - s.at, s.loop ? Infinity : s.length); return plays > 0 && <div key={s.key} className="relative mt-1 h-6"><div className="absolute h-full truncate rounded bg-accent/30 px-2 text-[0.6875rem] leading-6" style={{ left: s.at * px, width: Math.max(4, plays * px) }}>{s.name}</div></div>; })}
           <span aria-hidden className="pointer-events-none absolute top-0 z-20 h-full w-0.5 bg-accent" style={{ left: time * px }} />
         </div>
       </div>

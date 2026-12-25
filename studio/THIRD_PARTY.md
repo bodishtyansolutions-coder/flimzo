@@ -11,6 +11,8 @@ Npm packages carry their own licences in `node_modules`. The parts below were ad
 | [ViMax](https://github.com/HKUDS/ViMax), Copyright (c) 2025 | MIT | Which earlier shots a new shot should match (`src/lib/prompt.ts`) |
 | [Geist](https://github.com/vercel/geist-font), Copyright (c) 2023 Vercel, in collaboration with basement.studio | SIL OFL 1.1, in `assets/Geist-LICENSE.txt` | Subtitle font |
 
+Used at run time, not copied into the code: [Blender](https://www.blender.org) (GPL, started as a separate program; what it renders is yours), surfaces from [Poly Haven](https://polyhaven.com) (CC0), [Whisper](https://github.com/openai/whisper) base (MIT) through [Transformers.js](https://github.com/huggingface/transformers.js) (Apache 2.0).
+
 Before adding anything: check that the licence allows commercial use, keep the notice here, and leave out projects that are AGPL, GPL, non-commercial or without a licence.
 
 ## MIT licence (applies to the MIT projects above, each with its own copyright line)

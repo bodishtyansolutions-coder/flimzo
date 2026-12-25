@@ -2,6 +2,7 @@ import { signedIn } from "@/lib/auth";
 import { addPicture, setVoice } from "@/lib/assets";
 import { addSound } from "@/lib/finish";
 import { addUpload } from "@/lib/library";
+import { keepUpload } from "@/lib/sounds";
 
 export const maxDuration = 60;
 const MAX = 15 * 1024 * 1024;
@@ -19,7 +20,12 @@ export async function PUT(req: Request) {
   if (body.length > max) return Response.json({ error: `The file is too big. The limit is ${max / 1024 / 1024} MB` }, { status: 413 });
   try {
     const id = q.get("asset") ?? "";
-    if (q.has("sound")) return Response.json({ ok: true, sound: await addSound(q.get("sound") ?? "", body) });
+    if (q.has("sound")) {
+      const sound = await addSound(q.get("sound") ?? "", body);
+      const use = (["theme", "place", "effect", "music"] as const).find((u) => u === q.get("use"));
+      if (use) await keepUpload(use, q.get("series"), q.get("asset"), sound); // for every episode, not only this one
+      return Response.json({ ok: true, sound });
+    }
     if (q.has("library")) await addUpload(q.get("library") ?? "", body);
     else if (q.get("kind") === "voice") await setVoice(id, body);
     else await addPicture(id, q.get("kind") ?? "", body);

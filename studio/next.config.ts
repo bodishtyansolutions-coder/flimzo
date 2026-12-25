@@ -4,7 +4,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // the studio is its own app inside the Flimza repository
   outputFileTracingRoot: path.join(__dirname),
-  serverExternalPackages: ["@electric-sql/pglite", "onnxruntime-web", "ffmpeg-static", "sharp"],
+  serverExternalPackages: ["@electric-sql/pglite", "onnxruntime-web", "ffmpeg-static", "sharp", "@huggingface/transformers", "onnxruntime-node"],
   outputFileTracingIncludes: {
     "/**": [
       "./drizzle/**",

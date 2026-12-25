@@ -115,6 +115,20 @@ async function send(waiting: Shot) {
   }
 }
 
+/** Looks at a finished clip: who is in it, how close their faces are, and which picture stands for it. */
+export async function examine(video: Buffer, people: { assetId: string; name: string; face: number[] }[]) {
+  const frames = await framesOf(video);
+  const seen: Awaited<ReturnType<typeof findFaces>>[] = [];
+  if (people.length) for (const f of frames) seen.push(await findFaces(f));
+  const faces = scorePeople(seen, people);
+  // the picture that stands for this clip, also for later shots, shows as many of its people as possible; else the middle
+  const shows = frames.map((_, i) => (seen[i] ? scorePeople([seen[i]], people).filter((p) => p.score !== null && p.score >= SAME_PERSON).length : 0));
+  const middle = Math.floor(frames.length / 2);
+  const best = shows[middle] === Math.max(...shows) ? middle : shows.indexOf(Math.max(...shows));
+  const known = faces.flatMap((f) => (f.score === null ? [] : [f.score]));
+  return { poster: frames[best], faces, faceScore: known.length ? Math.min(...known) : null };
+}
+
 async function follow(shot: Shot) {
   const db = await getDb();
   const [take] = await db.select().from(schema.take).where(eq(schema.take.id, shot.takeId ?? ""));
@@ -144,25 +158,21 @@ async function follow(shot: Shot) {
       return tryAgainOrAsk(shot, p.message, p.retry);
     }
     video = p.video;
+    if (p.usd !== undefined) {
+      take.usd = p.usd;
+      await db.update(schema.take).set({ usd: p.usd }).where(eq(schema.take.id, take.id));
+      await db.update(schema.spend).set({ usd: p.usd }).where(eq(schema.spend.takeId, take.id));
+    }
     videoKey = await save(`clips/${take.id}.mp4`, video);
     await db.update(schema.take).set({ videoKey, status: "checking", progress: 100 }).where(eq(schema.take.id, take.id));
     await adapterFor(m).release?.(take.jobId);
     await db.update(schema.shot).set({ status: "checking", note: "" }).where(and(eq(schema.shot.id, shot.id), eq(schema.shot.status, "rendering")));
   }
 
-  const frames = await framesOf(video);
   let people = refs.flatMap((r) => (r.type === "character" && r.face ? [{ assetId: r.id, name: r.name, face: r.face }] : []));
   if (m.provider === "practice") people = people.slice(0, 1); // a practice clip only shows the first picture
-  const seen: Awaited<ReturnType<typeof findFaces>>[] = [];
-  if (people.length) for (const f of frames) seen.push(await findFaces(f));
-  const faces = scorePeople(seen, people);
-  // the picture that stands for this clip, also for later shots, shows as many of its people as possible; else the middle
-  const shows = frames.map((_, i) => (seen[i] ? scorePeople([seen[i]], people).filter((p) => p.score !== null && p.score >= SAME_PERSON).length : 0));
-  const middle = Math.floor(frames.length / 2);
-  const best = shows[middle] === Math.max(...shows) ? middle : shows.indexOf(Math.max(...shows));
-  const posterKey = await save(`posters/${take.id}.jpg`, frames[best]);
-  const known = faces.flatMap((f) => (f.score === null ? [] : [f.score]));
-  const faceScore = known.length ? Math.min(...known) : null;
+  const { poster, faces, faceScore } = await examine(video, people);
+  const posterKey = await save(`posters/${take.id}.jpg`, poster);
   const { faceMin } = await getLimits();
   const good = faceScore === null || faceScore >= faceMin;
   await endTake(take.id, { status: good ? "good" : "face_mismatch", posterKey, faces, faceScore });

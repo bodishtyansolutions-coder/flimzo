@@ -1,5 +1,6 @@
 import "server-only";
 import * as blenderApp from "./blender";
+import { fill, getComfy } from "./comfy";
 import { needKey } from "./connections";
 import { newId } from "./db";
 import type { VideoModel } from "./models";
@@ -10,7 +11,7 @@ import { practiceClip } from "./video";
 export type Job = { prompt: string; seconds: number; ratio: string; pictures: string[]; voices: string[]; silent?: boolean; recipe?: Recipe | null };
 export type Progress =
   | { state: "running"; progress: number | null; note?: string }
-  | { state: "done"; video: Buffer }
+  | { state: "done"; video: Buffer; usd?: number }
   | { state: "failed"; message: string; retry: boolean };
 
 /** The service clearly said no before starting, so nothing was charged. */
@@ -27,11 +28,11 @@ type Adapter = {
   release?(jobId: string): Promise<void>;
 };
 
-const get = (b: unknown, ...path: (string | number)[]) => path.reduce<unknown>((v, k) => (v as Record<string | number, unknown> | null | undefined)?.[k], b);
-const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
+export const get = (b: unknown, ...path: (string | number)[]) => path.reduce<unknown>((v, k) => (v as Record<string | number, unknown> | null | undefined)?.[k], b);
+export const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
 
 /** Everything that happens before the request leaves. A problem here means nothing was sent or charged. */
-async function ready<T>(work: () => Promise<T>): Promise<T> {
+export async function ready<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (e) {
@@ -42,7 +43,7 @@ async function ready<T>(work: () => Promise<T>): Promise<T> {
 const links = (keys: string[]) => Promise.all(keys.map(linkFor));
 
 /** One JSON request. 4xx answers are clear refusals; anything else is left as an ordinary error. */
-async function call(url: string, key: string, body?: unknown): Promise<unknown> {
+export async function call(url: string, key: string, body?: unknown): Promise<unknown> {
   const r = await fetch(url, {
     method: body ? "POST" : "GET",
     headers: { authorization: `Bearer ${key}`, ...(body ? { "content-type": "application/json" } : {}) },
@@ -58,7 +59,7 @@ async function call(url: string, key: string, body?: unknown): Promise<unknown> 
   throw new Error(plain);
 }
 
-async function download(url: string, key?: string) {
+export async function download(url: string, key?: string) {
   const r = await fetch(url, { headers: key ? { authorization: `Bearer ${key}` } : {}, signal: AbortSignal.timeout(120_000), cache: "no-store" });
   if (!r.ok) throw new Error(`Downloading the clip failed (${r.status})`);
   return Buffer.from(await r.arrayBuffer());
@@ -168,6 +169,43 @@ const openrouter: Adapter = {
   },
 };
 
+const RUNPOD = "https://api.runpod.ai/v2";
+const COMFY_MINUTES = 15; // a stuck workflow can never cost more than this
+/** Your own workflow on a RunPod serverless endpoint made from their ComfyUI template. */
+const comfy: Adapter = {
+  async start(_m, job) {
+    const { key, c, input } = await ready(async () => {
+      const c = await getComfy();
+      if (!c) throw new Error("Add your ComfyUI workflow in Connections first");
+      const [width, height] = job.ratio === "16:9" ? [1280, 720] : job.ratio === "1:1" ? [960, 960] : [720, 1280];
+      const pictures = await Promise.all(job.pictures.map(async (k, i) => ({ name: `image${i + 1}.jpg`, image: (await load(k)).toString("base64") })));
+      const names = Object.fromEntries(pictures.map((p, i) => [`image${i + 1}`, p.name]));
+      const workflow = fill(c.workflow, { prompt: job.prompt, seconds: job.seconds, frames: job.seconds * 24 + 1, width, height, seed: Math.floor(Math.random() * 2 ** 31), ...names });
+      const left = JSON.stringify(workflow).match(/\{\{image\d\}\}/);
+      if (left) throw new Error("Your workflow needs a picture this shot does not have. Choose a character or a place.");
+      return { key: await needKey("runpod"), c, input: { workflow, ...(pictures.length ? { images: pictures } : {}) } };
+    });
+    const id = str(get(await call(`${RUNPOD}/${encodeURIComponent(c.endpoint)}/run`, key, { input, policy: { executionTimeout: COMFY_MINUTES * 60_000 } }), "id"));
+    if (!id) throw new Error("RunPod did not return a job number");
+    return id;
+  },
+  async check(_m, id) {
+    const c = await getComfy();
+    if (!c) throw new Error("The ComfyUI workflow was removed from Connections");
+    const data = await call(`${RUNPOD}/${encodeURIComponent(c.endpoint)}/status/${encodeURIComponent(id)}`, await needKey("runpod"));
+    const status = str(get(data, "status"));
+    if (["FAILED", "CANCELLED", "TIMED_OUT"].includes(status)) return { state: "failed", message: str(get(data, "error")).slice(0, 300) || "The workflow stopped with an error", retry: false };
+    if (status !== "COMPLETED") return { state: "running", progress: null, note: status === "IN_QUEUE" ? "Waiting for a card" : "" };
+    // different workers name their results differently, so every list is searched for a video
+    const files = Object.values((get(data, "output") ?? {}) as object).flatMap((v) => (Array.isArray(v) ? (v as unknown[]) : []));
+    const file = files.find((f) => /\.(mp4|webm|mov|mkv)$/i.test(str(get(f, "filename"))));
+    if (!file) return { state: "failed", message: "The workflow made no video. It needs a node that saves an MP4, and a worker that returns it.", retry: false };
+    const body = str(get(file, "data"));
+    const video = body.startsWith("https://") ? await download(body) : Buffer.from(body.replace(/^data:[^,]+,/, ""), "base64");
+    return { state: "done", video, usd: (Number(get(data, "executionTime") ?? 0) / 1000) * c.usdPerSecond };
+  },
+};
+
 /** Blender on this computer: free, one clip at a time. */
 const blender: Adapter = {
   async start(_m, job) {
@@ -208,6 +246,7 @@ export function adapterFor(m: VideoModel): Adapter {
   if (m.provider === "minimax") return minimax;
   if (m.provider === "openrouter") return openrouter;
   if (m.provider === "blender") return blender;
+  if (m.provider === "comfy") return comfy;
   if (m.provider === "practice") return practice;
   throw new Error("This model has no connection yet");
 }

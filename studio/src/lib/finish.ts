@@ -150,7 +150,7 @@ export async function subtitle(text: string, style: Exclude<SubStyle, "off">, wi
 }
 
 /** Makes the episode from its edit. Steps report how far they are, from 0 to 1. */
-export async function render(cut: Cut, step: (done: number) => Promise<void>): Promise<{ file: Buffer; seconds: number; loudness: number | null; findings: Finding[] }> {
+export async function render(cut: Cut, step: (done: number) => Promise<void>, sharp: Record<string, string> = {}): Promise<{ file: Buffer; web: Buffer; poster: Buffer; seconds: number; loudness: number | null; findings: Finding[] }> {
   const { clips } = cut;
   const [W, H] = SIZE[cut.ratio];
   const { total } = timeline(clips);
@@ -161,7 +161,7 @@ export async function render(cut: Cut, step: (done: number) => Promise<void>): P
     for (const c of clips) {
       if (sources.has(c.videoKey)) continue;
       const file = at(`src${sources.size}.mp4`);
-      await fs.writeFile(file, await load(c.videoKey));
+      await fs.writeFile(file, await load(sharp[c.videoKey] ?? c.videoKey));
       sources.set(c.videoKey, { file, sound: (await lengthOfFile(file)).sound });
     }
 
@@ -200,17 +200,17 @@ export async function render(cut: Cut, step: (done: number) => Promise<void>): P
     await ffmpeg(["-f", "concat", "-i", at("list.txt"), "-c", "copy", at("joined.mov")], 5);
 
     // 2. voices, music and effects together, then one loudness for the whole episode
-    const sounds = cut.sounds.filter((s) => s.at < total);
+    const sounds = cut.sounds.filter((s) => s.at < total && (s.to ?? total) - s.at > 0.1);
     const inputs: string[] = [];
     const graph: string[] = [];
     for (const [i, s] of sounds.entries()) {
       const file = at(`snd${i}${path.extname(s.fileKey)}`);
       await fs.writeFile(file, await load(s.fileKey));
       inputs.push(...(s.loop ? ["-stream_loop", "-1"] : []), "-i", file);
-      const left = total - s.at;
+      const left = Math.min(total, s.to ?? total) - s.at;
       const plays = s.loop ? left : Math.min(left, s.length);
-      const tail = Math.min(plays / 2, s.length > 20 && plays === left ? 1.5 : 0.05); // music leaves gently when the episode ends first
-      graph.push(`[${i + 1}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=duration=${plays.toFixed(3)},afade=t=out:st=${(plays - tail).toFixed(3)}:d=${tail.toFixed(3)},volume=${s.volume},adelay=${Math.round(s.at * 1000)}:all=1,apad,atrim=duration=${total.toFixed(4)}[s${i}]`);
+      const tail = Math.min(plays / 2, s.length > 20 && plays === left ? (s.to !== undefined && s.to < total - 0.1 ? 0.4 : 1.5) : 0.05); // music leaves gently when the episode ends first
+      graph.push(`[${i + 1}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=duration=${plays.toFixed(3)},${s.to === undefined ? "" : "afade=t=in:d=0.15,"}afade=t=out:st=${(plays - tail).toFixed(3)}:d=${tail.toFixed(3)},volume=${s.volume},adelay=${Math.round(s.at * 1000)}:all=1,apad,atrim=duration=${total.toFixed(4)}[s${i}]`);
     }
     const ducked = sounds.flatMap((s, i) => (s.duck ? [i] : []));
     // music dips when someone speaks and comes back in the pauses (values from wind-comic, see THIRD_PARTY.md)
@@ -238,12 +238,21 @@ export async function render(cut: Cut, step: (done: number) => Promise<void>): P
         chain.push(`[${last}][${i + 2}:v:0]overlay=x=${Math.round((W - s.width) / 2)}:y=${H - bottom - Math.round(s.height / 2)}:enable='gte(t,${c.from.toFixed(3)})*lt(t,${c.to.toFixed(3)})'[o${i}]`);
         last = `o${i}`;
       }
-    chain.push(`[${last}]format=yuv420p[v]`, `[1:a:0]volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=0.84:attack=1:release=80:level=false,aresample=48000[a]`);
+    const sound = `[1:a:0]volume=${gain.toFixed(2)}dB,aresample=192000,alimiter=limit=0.84:attack=1:release=80:level=false,aresample=48000[a]`;
+    chain.push(`[${last}]format=yuv420p[v]`, sound);
     await ffmpeg(["-i", at("joined.mov"), "-i", at("mix.wav"), ...overlays, "-filter_complex", chain.join(";"), "-map", "[v]", "-map", "[a]", "-r", String(FPS), "-frames:v", String(Math.round(total * FPS)), "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-maxrate", "14M", "-bufsize", "28M", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", at("episode.mp4")], 20);
+    await step(0.85);
+
+    // 4. the same episode for the site: no words in the picture, and small enough for its uploads
+    const frames = Math.round(total * FPS);
+    const small = Math.min(4000, Math.floor((46 * 8 * 1024) / Math.max(1, total)) - 200); // kilobits a second, under 50 MB
+    if (small < 700) throw new Error("The episode is too long for the site");
+    await ffmpeg(["-i", at("joined.mov"), "-i", at("mix.wav"), "-filter_complex", [`[0:v:0]setpts=N/${FPS}/TB,${film},format=yuv420p[v]`, sound].join(";"), "-map", "[v]", "-map", "[a]", "-r", String(FPS), "-frames:v", String(frames), "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-maxrate", `${small}k`, "-bufsize", `${small * 2}k`, "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", at("web.mp4")], 20);
+    await ffmpeg(["-ss", Math.min(1.2, total / 2).toFixed(2), "-i", at("web.mp4"), "-frames:v", "1", "-q:v", "3", at("poster.jpg")]);
     await step(0.95);
 
     const after = await loudness(at("episode.mp4"));
-    return { file: await fs.readFile(at("episode.mp4")), seconds: total, loudness: after, findings: [...checkCut(cut), ...(await inspect(at("episode.mp4"), cut, after))] };
+    return { file: await fs.readFile(at("episode.mp4")), web: await fs.readFile(at("web.mp4")), poster: await fs.readFile(at("poster.jpg")), seconds: total, loudness: after, findings: [...checkCut(cut), ...(await inspect(at("episode.mp4"), cut, after))] };
   });
 }
 
@@ -289,10 +298,16 @@ export async function finish(row: Awaited<ReturnType<typeof claim>>) {
   const db = await getDb();
   const mine = eq(schema.cut.episodeId, row.episodeId);
   try {
-    const made = await render({ ...EMPTY_CUT, ...row.edit }, async (done) => void (await db.update(schema.cut).set({ progress: Math.round(done * 100), beatAt: new Date() }).where(mine)));
-    const fileKey = await save(`episodes/${newId("fin")}.mp4`, made.file);
-    await db.update(schema.cut).set({ state: "idle", progress: 100, finished: { fileKey, at: new Date().toISOString(), seconds: made.seconds, loudness: made.loudness, findings: made.findings } }).where(mine);
-    if (row.finished) await drop(row.finished.fileKey);
+    const edit = { ...EMPTY_CUT, ...row.edit };
+    const takes = await db.select({ videoKey: schema.take.videoKey, sharpKey: schema.take.sharpKey }).from(schema.take).where(and(inArray(schema.take.id, edit.clips.map((c) => c.takeId)), isNotNull(schema.take.sharpKey)));
+    const sharp = Object.fromEntries(takes.map((t) => [t.videoKey!, t.sharpKey!]));
+    const made = await render(edit, async (done) => void (await db.update(schema.cut).set({ progress: Math.round(done * 100), beatAt: new Date() }).where(mine)), sharp);
+    const name = newId("fin");
+    const fileKey = await save(`episodes/${name}.mp4`, made.file);
+    const webKey = await save(`episodes/${name}-web.mp4`, made.web);
+    const posterKey = await save(`posters/${name}.jpg`, made.poster);
+    await db.update(schema.cut).set({ state: "idle", progress: 100, finished: { fileKey, webKey, posterKey, at: new Date().toISOString(), seconds: made.seconds, loudness: made.loudness, findings: made.findings } }).where(mine);
+    for (const old of [row.finished?.fileKey, row.finished?.webKey, row.finished?.posterKey]) if (old) await drop(old);
   } catch (e) {
     console.error("episode", row.episodeId, e);
     await db.update(schema.cut).set({ state: "failed", note: "The episode could not be made. Try again, and if it keeps failing, remove the clip you added last." }).where(mine);

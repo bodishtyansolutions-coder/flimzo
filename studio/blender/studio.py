@@ -931,10 +931,10 @@ def fire(at, size, smoke_only=False):
     warm = 24
     s.cache_frame_start, s.cache_frame_end = 1 - warm, FRAMES
     s.cache_data_format = "OPENVDB"
-    s.alpha, s.beta = 0.4, 1.2
+    s.alpha, s.beta = 0.4, (1.2 if smoke_only else 4.0)
     s.vorticity = 0.22
     s.use_dissolve_smoke, s.dissolve_speed = True, 34 if smoke_only else 14
-    s.burning_rate, s.flame_smoke, s.flame_max_temp = 0.85, 0.5, 2.4
+    s.burning_rate, s.flame_smoke, s.flame_max_temp = 0.3, 0.5, 3.0
     src = add("source", shape("source", lambda bm: bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=10, radius=1)), at, (0, 0, 0), (size * 0.3, size * 0.3, size * 0.1))
     f = src.modifiers.new("fluid", "FLUID")
     f.fluid_type = "FLOW"
@@ -954,7 +954,10 @@ def fire(at, size, smoke_only=False):
     heat = info.outputs["Flame"]
     col = ramp(n, heat, [(0.0, rgb("#5a0a02")), (0.35, rgb("#ff4a08")), (0.75, rgb("#ffb347")), (1.0, rgb("#fff0c8"))])
     power = n("Math", {0: n("Math", {0: heat, 1: 1.6}, operation="POWER").outputs[0], 1: 34.0 / size}, operation="MULTIPLY").outputs[0]
-    dens = n("Math", {0: info.outputs["Density"], 1: (3.2 if smoke_only else 1.8) / size}, operation="MULTIPLY").outputs[0]
+    dens = n("Math", {0: info.outputs["Density"], 1: (9.0 if smoke_only else 1.8) / size}, operation="MULTIPLY").outputs[0]
+    if smoke_only:  # a faint light of its own, or smoke vanishes in a dark room
+        power = n("Math", {0: info.outputs["Density"], 1: 0.4 / size}, operation="MULTIPLY").outputs[0]
+        col = rgb("#8fa3c4" if NIGHT else "#c9ccd0")
     n.out(volume=n("VolumePrincipled", {"Color": rgb("#3c3a3a" if not smoke_only else "#8d9299"), "Density": dens, "Density Attribute": "", "Emission Strength": power, "Emission Color": col}))
     dom.data.materials.append(n.mat)
     scene.frame_start, scene.frame_end = 1 - warm, FRAMES
@@ -1163,7 +1166,7 @@ def setup():
         e.taa_render_samples = JOB.get("samples", 32)
         e.use_raytracing = True
         e.use_shadows = True
-        e.volumetric_tile_size, e.volumetric_samples = "8", 48
+        e.volumetric_tile_size, e.volumetric_samples = ("2" if FX & {"fire", "smoke"} else "8"), 48
         e.use_volumetric_shadows, e.volumetric_shadow_samples = True, 8
         reach = 900 if not INSIDE else 60
         e.volumetric_start, e.volumetric_end = 0.1, reach
@@ -1225,7 +1228,7 @@ def main():
         fire((near.x + (1.8 if R["set"] == "hall" else 0), near.y - (2 if INSIDE else 0), 0.25 if INSIDE else near.z), size)
         embers((near.x, near.y, (0.6 if INSIDE else near.z) + size), size * 2.2)
     elif "smoke" in FX:
-        fire((near.x, near.y - (2 if INSIDE else 0), 0.1 if INSIDE else near.z), 1.6 if INSIDE else reach * 0.05, True)
+        fire((near.x, min(start[1] + 11, near.y - 2) if INSIDE else near.y, 0.1 if INSIDE else near.z), 2.4 if INSIDE else reach * 0.05, True)
     if "embers" in FX and "fire" not in FX:
         embers((t.x, Vector(start).lerp(t, 0.35).y, start[2] + 0.4), max(3.0, reach * 0.12))
     if "curtains" in FX:

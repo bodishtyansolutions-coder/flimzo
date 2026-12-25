@@ -1,5 +1,5 @@
 /** The video models the studio can use. To add a new one, add a line here (and a provider if the company is new). */
-export type ProviderId = "deepseek" | "meta" | "minimax" | "wavespeed" | "google" | "runpod" | "fish" | "openrouter" | "blender" | "practice";
+export type ProviderId = "deepseek" | "meta" | "minimax" | "wavespeed" | "google" | "runpod" | "fish" | "openrouter" | "blender" | "flimza" | "comfy" | "practice";
 
 export type VideoModel = {
   id: string;
@@ -25,6 +25,7 @@ export const MODELS: VideoModel[] = [
   { id: "h3", name: "MiniMax H3", provider: "minimax", apiModel: "MiniMax-H3", resolution: "768P", usdPerSecond: 0.08, usdPerPicture: 0.04, minSeconds: 4, maxSeconds: 15, maxPictures: 9, maxVoices: 3, about: "The full H3, for important shots." },
   { id: "happywan", name: "HappyWan", provider: "openrouter", apiModel: "alibaba/happywan", resolution: "720p", usdPerSecond: 0.1, usdPerPicture: 0, minSeconds: 2, maxSeconds: 45, maxPictures: 12, maxVoices: 0, about: "Newest from Alibaba. Long shots up to 45 seconds, with sound." },
   { id: "happywan-draft", name: "HappyWan draft", provider: "openrouter", apiModel: "alibaba/happywan", resolution: "480p", usdPerSecond: 0.05, usdPerPicture: 0, minSeconds: 2, maxSeconds: 45, maxPictures: 12, maxVoices: 0, about: "The same model in a smaller picture, at half the price." },
+  { id: "comfy", name: "My ComfyUI", provider: "comfy", apiModel: "comfy", resolution: "720p", usdPerSecond: 0.03, usdPerPicture: 0, minSeconds: 2, maxSeconds: 20, maxPictures: 4, maxVoices: 0, about: "Your own workflow on a rented card. The price is a guess until the card is done, then the real one is counted." },
 ];
 
 export const PICTURE_USD = 0.01; // Muse Image 2, per picture
@@ -44,12 +45,14 @@ export const isFree = (m: VideoModel) => m.usdPerSecond === 0;
 export const priceOf = (m: VideoModel, seconds: number, pictures: number) =>
   Math.round((m.usdPerSecond * clampSeconds(m, seconds) + m.usdPerPicture * Math.min(pictures, m.maxPictures)) * 1e4) / 1e4;
 
-export const PROVIDERS: { id: Exclude<ProviderId, "practice" | "blender">; name: string; use: string; when: "now" | "later"; page: string }[] = [
-  { id: "meta", name: "Meta Model API", use: "Muse Video 2, and pictures of characters and locations", when: "now", page: "https://dev.meta.ai" },
-  { id: "minimax", name: "MiniMax", use: "H3 video, for cheaper shots", when: "now", page: "https://platform.minimax.io" },
-  { id: "openrouter", name: "OpenRouter", use: "HappyWan video", when: "now", page: "https://openrouter.ai/settings/keys" },
-  { id: "deepseek", name: "DeepSeek", use: "The writing team, episode plans and subtitle translations", when: "now", page: "https://platform.deepseek.com" },
-  { id: "runpod", name: "RunPod", use: "Rented graphics cards", when: "later", page: "https://console.runpod.io" },
-  { id: "wavespeed", name: "WaveSpeed", use: "Sharpening finished episodes to 1080p", when: "later", page: "https://wavespeed.ai" },
-  { id: "google", name: "Google Gemini", use: "Music", when: "later", page: "https://aistudio.google.com" },
+export const PROVIDERS: { id: Exclude<ProviderId, "practice" | "blender" | "comfy">; name: string; use: string; page: string }[] = [
+  { id: "meta", name: "Meta Model API", use: "Muse Video 2, and pictures of characters and locations", page: "https://dev.meta.ai" },
+  { id: "minimax", name: "MiniMax", use: "H3 video, for cheaper shots", page: "https://platform.minimax.io" },
+  { id: "openrouter", name: "OpenRouter", use: "HappyWan video", page: "https://openrouter.ai/settings/keys" },
+  { id: "deepseek", name: "DeepSeek", use: "The writing team, episode plans and subtitle translations", page: "https://platform.deepseek.com" },
+  { id: "wavespeed", name: "WaveSpeed", use: "Background sound, effects, lip-sync and sharpening to 1080p. Also music when Google is not connected.", page: "https://wavespeed.ai/accesskey" },
+  { id: "fish", name: "Fish Audio", use: "The locked voices, when a voice drifts from shot to shot", page: "https://fish.audio/app/api-keys" },
+  { id: "google", name: "Google Gemini", use: "Music and themes", page: "https://aistudio.google.com" },
+  { id: "runpod", name: "RunPod", use: "Rented graphics cards, and your own ComfyUI workflows", page: "https://console.runpod.io/user/settings" },
+  { id: "flimza", name: "Flimza Theater Suite", use: "Sends finished episodes to the site as drafts. The key is STUDIO_IMPORT_SECRET from the site.", page: "https://vercel.com/dashboard" },
 ];

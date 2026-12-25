@@ -7,29 +7,35 @@ import { z } from "zod";
 import * as assets from "./assets";
 import * as assistant from "./assistant";
 import { allowAttempt, assertOwner, clearAttempts, endSession, startSession } from "./auth";
-import { findBlender } from "./blender";
 import * as connections from "./connections";
-import type { Cut, CutClip } from "./cut";
+import type { Cut, CutClip, Sound } from "./cut";
 import { getDb, newId, schema } from "./db";
-import type { ScriptLine, ShotPicture } from "./db/schema";
-import { mergeDirection, TEMPOS, type Direction } from "./direction";
+import type { ShotPicture } from "./db/schema";
+import { mergeDirection, type Direction } from "./direction";
 import { directionShape, lightingShape, paletteShape } from "./direction-schema";
 import { references } from "./engine";
 import * as finish from "./finish";
 import * as library from "./library";
 import { clampSeconds, getModel, MODELS, PROVIDERS } from "./models";
-import { cutScene } from "./prompt";
+import { saveComfy as storeComfy, type Comfy } from "./comfy";
+import * as pilots from "./pilot";
+import { mustBeLocked, sendScene } from "./produce";
 import { adapterFor } from "./providers";
-import { EFFECTS, OPENING_SECONDS, openingOf, recipeFor, SETS, suitsBlender, TIMES, WEATHERS } from "./recipe";
+import { EFFECTS, recipeFor, SETS, TIMES, WEATHERS } from "./recipe";
+import * as sounds from "./sounds";
+import { saveLanguages as storeLanguages, translateAll } from "./translate";
+import { deliver } from "./deliver";
+import { timeWords } from "./listen";
+import { addWork } from "./work";
 import * as room from "./room";
 import { importFile } from "./import";
 import { checkPassword, hashPassword, sameText } from "./secret";
-import { getLimits, saveLimits } from "./settings";
+import { saveLimits } from "./settings";
 
-export type Result = { ok: true; id?: string; message?: string; direction?: Direction; picture?: ShotPicture; clips?: CutClip[]; ratio?: Cut["ratio"] } | { ok: false; error: string };
+export type Result = { ok: true; id?: string; message?: string; direction?: Direction; picture?: ShotPicture; clips?: CutClip[]; sounds?: Sound[]; ratio?: Cut["ratio"] } | { ok: false; error: string };
 
 /** Runs an action for the signed-in owner and turns problems into a sentence for the screen. */
-async function act(work: () => Promise<{ id?: string; message?: string; direction?: Direction; picture?: ShotPicture; clips?: CutClip[]; ratio?: Cut["ratio"] } | void>): Promise<Result> {
+async function act(work: () => Promise<{ id?: string; message?: string; direction?: Direction; picture?: ShotPicture; clips?: CutClip[]; sounds?: Sound[]; ratio?: Cut["ratio"] } | void>): Promise<Result> {
   try {
     await assertOwner();
     const r = await work();
@@ -184,45 +190,9 @@ export const lockAsset = async (aid: string) => act(() => assets.lock(id.parse(a
 export const unlockAsset = async (aid: string) => act(() => assets.unlock(id.parse(aid)));
 
 // ── Production ─────────────────────────────────────────────
-async function mustBeLocked(ids: string[]) {
-  const refs = await references(await getDb(), ids);
-  const open = refs.filter((r) => !r.locked);
-  if (open.length) throw new Error(`Lock ${open.map((o) => o.name).join(", ")} first, so the look can't change between shots`);
-}
-
 /** Cuts a saved scene into shots and sends them to production. */
-export const produceScene = async (sceneId: string, modelId: string, remember: boolean, useBlender = false, opening = false) =>
-  act(async () => {
-    const db = await getDb();
-    const [row] = await db
-      .select({ scene: schema.scene, episode: schema.episode, season: schema.season, look: schema.series.direction })
-      .from(schema.scene)
-      .innerJoin(schema.episode, eq(schema.episode.id, schema.scene.episodeId))
-      .innerJoin(schema.season, eq(schema.season.id, schema.episode.seasonId))
-      .innerJoin(schema.series, eq(schema.series.id, schema.season.seriesId))
-      .where(eq(schema.scene.id, id.parse(sceneId)));
-    if (!row) throw new Error("Save the scene first");
-    const m = getModel(modelId);
-    const people = await db.select({ id: schema.asset.id, name: schema.asset.name }).from(schema.asset).where(and(eq(schema.asset.seriesId, row.season.seriesId), eq(schema.asset.type, "character")));
-    const { tempo, ...look } = mergeDirection(row.look, row.scene.direction);
-    // the tempo decides where the script is cut, so each piece is one take
-    const direction: Direction = { ...look, tempo: "one-take" };
-    const shots = cutScene(row.scene.lines as ScriptLine[], people, m, row.scene.time, TEMPOS.find((t) => t.id === tempo)?.cap);
-    if (!shots.length) throw new Error("The scene has no lines yet");
-    const [place] = row.scene.locationId ? await db.select({ name: schema.asset.name, recipe: schema.asset.recipe }).from(schema.asset).where(eq(schema.asset.id, row.scene.locationId)) : [];
-    const free = z.boolean().parse(useBlender) && (await findBlender()) !== null;
-    const planned = shots.map((s) => ({ ...s, recipe: free ? suitsBlender(s, place ?? null, direction) : null }));
-    if (z.boolean().parse(opening) && place?.recipe && (await findBlender())) planned.unshift({ prompt: `Time: ${row.scene.time}\nOpening view of ${place.name}.`, seconds: OPENING_SECONDS, characterIds: [], recipe: openingOf(place.recipe, row.scene.time, direction) });
-    await mustBeLocked([...new Set([...shots.flatMap((s) => s.characterIds), ...(row.scene.locationId ? [row.scene.locationId] : [])])]);
-    const { tries } = await getLimits();
-    const batchId = newId("bat");
-    await db.transaction(async (tx) => {
-      await tx.insert(schema.batch).values({ id: batchId, kind: "scene", sceneId, title: `S${row.season.number} E${row.episode.number}, scene ${row.scene.number}` });
-      await tx.insert(schema.shot).values(planned.map((s, i) => ({ id: newId("shot"), batchId, number: i + 1, prompt: s.prompt, direction, seriesId: row.season.seriesId, seconds: s.seconds, model: s.recipe ? "blender" : m.id, recipe: s.recipe, maxTries: tries, remember: z.boolean().parse(remember), assetIds: [...s.characterIds, ...(row.scene.locationId ? [row.scene.locationId] : [])] })));
-    });
-    const made = planned.filter((s) => s.recipe).length;
-    return { id: batchId, message: `${planned.length} ${planned.length === 1 ? "shot" : "shots"} sent to production${made ? `, ${made} of them to Blender` : ""}` };
-  });
+export const produceScene = async (sceneId: string, model: string, remember: boolean, useBlender = false, opening = false) =>
+  act(() => sendScene(id.parse(sceneId), z.object({ model: z.string(), remember: z.boolean(), useBlender: z.boolean(), opening: z.boolean() }).parse({ model, remember, useBlender, opening })));
 
 const test = z.object({ prompt: text(4000).min(5), seconds: z.number().int().min(1).max(30), ratio: z.enum(["9:16", "16:9", "1:1"]), models: z.array(z.string()).min(1).max(MODELS.length), assetIds: z.array(id).max(6) });
 /** The same shot on several models, one try each, to compare them fairly. */
@@ -318,7 +288,7 @@ const cutClip = z
   .refine((c) => c.out > c.in && c.out <= c.length + 0.05);
 const cutShape = z.object({
   clips: z.array(cutClip).max(150),
-  sounds: z.array(z.object({ key: id, name: text(120), fileKey: fileIn("sounds"), length: seconds, at: seconds, volume: z.number().min(0).max(2), duck: z.boolean(), loop: z.boolean(), beats: z.array(seconds).max(4000) })).max(30),
+  sounds: z.array(z.object({ key: id, name: text(120), fileKey: fileIn("sounds"), length: seconds, at: seconds, to: seconds.optional(), volume: z.number().min(0).max(2), duck: z.boolean(), loop: z.boolean(), beats: z.array(seconds).max(4000) })).max(60),
   subs: z.enum(["clean", "strong", "boxed", "off"]), match: z.boolean(), grain: z.number().int().min(0).max(20), endFade: z.boolean(), ratio: z.enum(["9:16", "16:9", "1:1"]),
 });
 export const saveCut = async (episodeId: string, edit: Cut) => act(() => finish.saveCut(id.parse(episodeId), cutShape.parse(edit)));
@@ -331,6 +301,55 @@ export const makeEpisode = async (episodeId: string, edit: Cut) =>
     const row = await finish.claim(episodeId);
     after(() => finish.finish(row));
   });
+
+// ── Sounds, voices, sharpening ─────────────────────────────
+const soundAsk = z.object({ use: z.enum(["theme", "place", "effect", "music"]), name: text(120).min(1), prompt: text(2000).min(5), seconds: z.number().int().min(1).max(240), seriesId: id.nullable(), assetId: id.nullable() });
+export const makeSound = async (v: z.infer<typeof soundAsk>) =>
+  act(async () => {
+    const s = soundAsk.parse(v);
+    await addWork(s.name, { kind: "sound", ...s });
+    return { message: "On its way. It appears here when it is ready." };
+  });
+export const removeSound = async (sid: string) => act(() => sounds.removeSound(id.parse(sid)));
+const clipsOnly = z.object({ clips: z.array(cutClip).max(150) });
+/** Orders the sounds an episode still misses. */
+export const makeSounds = async (episodeId: string, edit: Pick<Cut, "clips">) =>
+  act(async () => {
+    const n = await sounds.makeMissing(id.parse(episodeId), clipsOnly.parse({ clips: edit.clips }));
+    return { message: n ? `${n} ${n === 1 ? "sound is" : "sounds are"} being made` : "Nothing is missing" };
+  });
+/** The sounds that are ready, at their places in the episode. */
+export const placeSounds = async (episodeId: string, edit: Pick<Cut, "clips">) =>
+  act(async () => {
+    const s = await sounds.soundOf(id.parse(episodeId), clipsOnly.parse({ clips: edit.clips }));
+    return { sounds: s.sounds, message: `${s.sounds.length} of ${s.total} sounds placed` };
+  });
+export const replaceVoices = async (takeId: string, title: string) => act(async () => { await addWork(text(120).parse(title), { kind: "voice", takeId: id.parse(takeId) }); return { message: "The voices are being replaced. The clip changes here when it is ready." }; });
+export const sharpenClips = async (list: { takeId: string; name: string }[]) =>
+  act(async () => {
+    const all = z.array(z.object({ takeId: id, name: text(120) })).min(1).max(150).parse(list);
+    for (const c of new Map(all.map((x) => [x.takeId, x])).values()) await addWork(c.name, { kind: "sharpen", takeId: c.takeId });
+    return { message: "The clips are being sharpened. The next finished episode uses them." };
+  });
+export const removeWork = async (wid: string) => act(async () => void (await (await getDb()).delete(schema.work).where(and(eq(schema.work.id, id.parse(wid)), inArray(schema.work.state, ["waiting", "failed", "done"])))));
+export const saveComfy = async (v: Comfy | null) => act(() => storeComfy(v && z.object({ name: text(60).min(1), endpoint: z.string().trim().regex(/^[a-z0-9-]{4,60}$/i), usdPerSecond: z.number().min(0).max(0.02), workflow: z.string().min(2).max(2_000_000) }).parse(v)));
+
+// ── Subtitles and delivery ─────────────────────────────────
+export const timeSubtitles = async (edit: Pick<Cut, "clips">) =>
+  act(async () => {
+    const r = await timeWords(clipsOnly.parse({ clips: edit.clips }).clips);
+    return { clips: r.clips, message: r.exact ? `Subtitles of ${r.exact} ${r.exact === 1 ? "clip" : "clips"} follow the spoken words` : "No clip could be matched. The timing stays as it was." };
+  });
+export const translateSubtitles = async (episodeId: string) => act(async () => { await translateAll(id.parse(episodeId)); return { message: "All languages are ready" }; });
+export const saveLanguages = async (list: string[]) => act(() => storeLanguages(z.array(z.string().trim().max(12)).max(60).parse(list)));
+export const saveSite = async (seasonId: string, site: string) => act(async () => void (await (await getDb()).update(schema.season).set({ site: z.string().trim().toLowerCase().regex(/^[a-z0-9_-]{1,80}$/).parse(site.trim().replace(/^.*\//, "")) }).where(eq(schema.season.id, id.parse(seasonId)))));
+export const sendToSite = async (episodeId: string) => act(async () => { const r = await deliver(id.parse(episodeId)); return { message: `${r.replaced ? "The draft was replaced" : "Sent as a draft"}, with subtitles in ${r.languages.length} ${r.languages.length === 1 ? "language" : "languages"}` }; });
+
+// ── Autopilot ──────────────────────────────────────────────
+const pilotPlan = z.object({ model: z.string(), budget: z.number().min(0).max(200), sound: z.boolean(), sharpen: z.boolean(), languages: z.boolean(), send: z.boolean(), opening: z.boolean() });
+export const startPilot = async (episodeIds: string[], plan: z.infer<typeof pilotPlan>) => act(async () => { const p = pilotPlan.parse(plan); getModel(p.model); await pilots.startPilot(z.array(id).min(1).max(100).parse(episodeIds), p); });
+export const stopPilot = async (episodeId?: string) => act(() => pilots.stopPilot(episodeId && id.parse(episodeId)));
+export const resumePilot = async (episodeId: string, budget?: number) => act(() => pilots.resumePilot(id.parse(episodeId), budget === undefined ? undefined : z.number().min(0).max(200).parse(budget)));
 
 export const pauseAll = async (paused: boolean) => act(async () => void (await (await getDb()).update(schema.shot).set({ paused }).where(eq(schema.shot.status, "waiting"))));
 export const pauseShot = async (shotId: string, paused: boolean) => act(async () => void (await (await getDb()).update(schema.shot).set({ paused }).where(eq(schema.shot.id, id.parse(shotId)))));
