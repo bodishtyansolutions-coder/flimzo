@@ -7,6 +7,7 @@ import { notifyNewEpisode, notifyRelease } from "./notify";
 import { runReleases } from "./catalog";
 import { uid } from "./utils";
 import type { CastMember } from "./db/schema";
+import { languageName, normalizeLang, type SubtitleTrack } from "./languages";
 
 type R<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 const STATUSES = ["draft", "scheduled", "coming_soon", "published", "archived"] as const;
@@ -246,7 +247,21 @@ export async function deleteSeries(id: string, confirmTitle: string): Promise<R>
 
 /* ───────── Episodes ───────── */
 
-export type EpisodeInput = { title: string; videoUrl: string; durationSec: number; thumbnail?: string; synopsis?: string; subtitleUrl?: string; status: "draft" | "published"; releaseAt?: string | null; number?: number };
+export type EpisodeInput = { title: string; videoUrl: string; durationSec: number; thumbnail?: string; synopsis?: string; subtitles?: SubtitleTrack[]; status: "draft" | "published"; releaseAt?: string | null; number?: number };
+
+/** One file per language, with a proper language tag and link. Throws a message the team can read. */
+function cleanSubtitles(list: SubtitleTrack[]): SubtitleTrack[] {
+  const out: SubtitleTrack[] = [];
+  for (const t of list) {
+    const lang = normalizeLang(t.lang);
+    const url = t.url.trim();
+    if (!lang) throw new Error("Pick a language for every subtitle file");
+    if (!/^(https?:\/\/|\/media\/)/.test(url)) throw new Error(`The ${languageName(lang, true)} subtitles need an uploaded file or a full https:// link`);
+    if (out.some((x) => x.lang === lang)) throw new Error(`${languageName(lang, true)} is in the subtitles twice`);
+    out.push({ lang, url });
+  }
+  return out;
+}
 
 export async function addEpisodes(seriesId: string, list: EpisodeInput[]): Promise<R<{ added: number }>> {
   return wrap<{ added: number }>(async () => {
@@ -273,7 +288,7 @@ export async function addEpisodes(seriesId: string, list: EpisodeInput[]): Promi
         videoUrl: e.videoUrl.trim(),
         thumbnail: e.thumbnail?.trim() || null,
         synopsis: e.synopsis?.trim() ?? "",
-        subtitleUrl: e.subtitleUrl?.trim() || null,
+        subtitles: cleanSubtitles(e.subtitles ?? []),
         status: e.status,
         releaseAt: at,
         notified: liveNow ? x.status !== "published" : false,
@@ -308,7 +323,7 @@ export async function updateEpisode(id: string, e: Partial<EpisodeInput>): Promi
       const [clash] = await db.select({ id: s.episode.id }).from(s.episode).where(and(eq(s.episode.seriesId, cur.seriesId), eq(s.episode.number, e.number)));
       if (clash) return { ok: false, error: `Episode ${e.number} already exists` };
     }
-    if (e.videoUrl !== undefined && !/^(https?:\/\/|\/media\/)/.test(e.videoUrl.trim())) return { ok: false, error: "The episode needs a video" };
+    if (e.videoUrl !== undefined && e.videoUrl.trim() !== cur.videoUrl && !/^(https?:\/\/|\/media\/)/.test(e.videoUrl.trim())) return { ok: false, error: "The episode needs a video" };
     const at = e.releaseAt === undefined ? cur.releaseAt : e.releaseAt ? new Date(e.releaseAt) : null;
     const becomesFuture = at && +at > Date.now();
     await db
@@ -320,7 +335,7 @@ export async function updateEpisode(id: string, e: Partial<EpisodeInput>): Promi
         ...(e.durationSec ? { durationSec: Math.max(1, Math.round(e.durationSec)) } : {}),
         ...(e.thumbnail !== undefined ? { thumbnail: e.thumbnail.trim() || null } : {}),
         ...(e.synopsis !== undefined ? { synopsis: e.synopsis.trim() } : {}),
-        ...(e.subtitleUrl !== undefined ? { subtitleUrl: e.subtitleUrl.trim() || null } : {}),
+        ...(e.subtitles ? { subtitles: cleanSubtitles(e.subtitles) } : {}),
         ...(e.status ? { status: e.status } : {}),
         releaseAt: at,
         ...(becomesFuture || (e.status === "published" && cur.status === "draft") ? { notified: false } : {}),

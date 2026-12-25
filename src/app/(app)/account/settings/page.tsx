@@ -11,7 +11,7 @@ export default async function Settings() {
     <SettingsForms
       autoplayNext={p.autoplayNext}
       autoplayPreviews={p.autoplayPreviews}
-      subtitles={p.subtitles}
+      subtitles={!!p.subtitles}
       dataSaver={p.dataSaver}
       emailNewEpisodes={p.emailNewEpisodes}
       emailOffers={p.emailOffers}

@@ -8,6 +8,7 @@ import { getWallet } from "@/lib/wallet";
 import { getDb, schema as s } from "@/lib/db";
 import { PRODUCTS } from "@/lib/products";
 import { blockedByParental, getPrefs } from "@/lib/prefs";
+import { sortTracks, spokenLang } from "@/lib/languages";
 import { PinGate } from "@/components/player/pin-gate";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string; ep: string }> }) {
@@ -47,6 +48,8 @@ export default async function Watch({ params }: { params: Promise<{ slug: string
   const others = (await listSeries({ sort: "popular" })).filter((x) => x.id !== data.series.id && x.episodeCount > 0);
   const nextSeries = others.find((x) => x.genres.some((g) => data.series.genres.includes(g))) ?? others[0] ?? null;
 
+  const spoken = spokenLang(data.series.language);
+
   return (
     <Player
       key={data.series.id}
@@ -60,6 +63,7 @@ export default async function Watch({ params }: { params: Promise<{ slug: string
           title: e.title,
           durationSec: e.durationSec,
           videoUrl: open ? e.videoUrl : null,
+          subtitles: open ? sortTracks(e.subtitles, spoken) : [],
           open,
           done: !!pr?.done,
           resumeAt: pr && !pr.done ? pr.pos : 0,
@@ -74,6 +78,8 @@ export default async function Watch({ params }: { params: Promise<{ slug: string
       coins={wallet?.total ?? 0}
       passActive={!!wallet?.passActive}
       inList={st.inList}
+      spoken={spoken}
+      subtitles={prefs && prefs.subtitles !== null ? { on: prefs.subtitles, lang: prefs.subtitleLanguage } : null}
       autoplayNext={prefs?.autoplayNext ?? true}
       passPrice={PRODUCTS.find((x) => x.id === "pass_week")!}
     />

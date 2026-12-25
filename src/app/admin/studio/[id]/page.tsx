@@ -97,7 +97,7 @@ export default async function Editor({ params, searchParams }: { params: Promise
           seriesId={x.id}
           slug={x.slug}
           freeEpisodes={x.freeEpisodes}
-          episodes={eps.map((e) => ({ id: e.id, number: e.number, title: e.title, durationSec: e.durationSec, videoUrl: e.videoUrl, thumbnail: e.thumbnail, synopsis: e.synopsis, subtitleUrl: e.subtitleUrl, status: e.status, releaseAt: e.releaseAt?.toISOString() ?? null, views: st.perEp.get(e.number) ?? 0 }))}
+          episodes={eps.map((e) => ({ id: e.id, number: e.number, title: e.title, durationSec: e.durationSec, videoUrl: e.videoUrl, thumbnail: e.thumbnail, synopsis: e.synopsis, subtitles: e.subtitles, status: e.status, releaseAt: e.releaseAt?.toISOString() ?? null, views: st.perEp.get(e.number) ?? 0 }))}
         />
       )}
       {tab === "release" && <ReleaseForm key={x.status + String(x.releaseAt)} id={x.id} status={x.status} releaseAt={x.releaseAt?.toISOString() ?? null} reminders={st.reminders} liveEpisodes={live} />}

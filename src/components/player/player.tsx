@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  ArrowLeft, Heart, MessageCircle, Share2, LayoutGrid, Plus, Check, Volume2, VolumeX, Play, Lock, Coins, Crown, ChevronUp, ChevronDown, X, Loader2,
+  ArrowLeft, Heart, MessageCircle, Share2, LayoutGrid, Plus, Check, Volume2, VolumeX, Play, Lock, Coins, Crown, ChevronUp, ChevronDown, X, Loader2, Subtitles,
 } from "@/components/icons";
 import { Poster } from "../poster";
 import { Comments } from "../social/comments";
@@ -12,6 +12,8 @@ import { track } from "../analytics";
 import { saveProgress, toggleLike, toggleList, unlock } from "@/lib/actions";
 import { cn, formatDuration, money } from "@/lib/utils";
 import type { Product } from "@/lib/products";
+import { languageName, pickTrack, type SubtitleChoice, type SubtitleTrack } from "@/lib/languages";
+import { SubtitleLine, SubtitlesSheet, useSubtitleChoice } from "./subtitles";
 
 export type FeedEpisode = {
   id: string;
@@ -19,6 +21,7 @@ export type FeedEpisode = {
   title: string;
   durationSec: number;
   videoUrl: string | null;
+  subtitles: SubtitleTrack[];
   open: boolean;
   done: boolean;
   resumeAt: number;
@@ -41,7 +44,12 @@ type Props = {
   inList: boolean;
   passPrice: Product;
   autoplayNext?: boolean;
+  /** language spoken in the series */
+  spoken: string;
+  /** the signed-in viewer's saved choice */
+  subtitles: SubtitleChoice;
 };
+type Sheet = "episodes" | "comments" | "subtitles";
 
 /** Full-screen vertical player. Every episode is one screen; swipe, scroll or use the arrow keys to move between them. */
 export function Player(p: Props) {
@@ -49,13 +57,15 @@ export function Player(p: Props) {
   const startIndex = Math.max(0, p.episodes.findIndex((e) => e.number === p.start));
   const [active, setActive] = useState(startIndex);
   const [muted, setMuted] = useState(false);
-  const [sheet, setSheet] = useState<null | "episodes" | "comments">(null);
+  const [sheet, setSheet] = useState<null | Sheet>(null);
   const [inList, setInList] = useState(p.inList);
   const [toast, setToast] = useState<string | null>(null);
+  const subs = useSubtitleChoice(p.subtitles, p.signedIn);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const total = p.episodes.length;
   const slides = total + (p.nextSeries ? 1 : 0);
   const ep = p.episodes[Math.min(active, total - 1)];
+  const trackFor = (e: FeedEpisode) => (subs.ready ? pickTrack(e.subtitles, subs.choice, p.spoken, subs.browserLang) : null);
 
   // open on the requested episode
   useEffect(() => {
@@ -107,10 +117,11 @@ export function Player(p: Props) {
         goTo(active - 1);
       }
       if (e.key === "m") setMuted((m) => !m);
+      if (e.key === "c" && !e.metaKey && !e.ctrlKey && ep.subtitles.length) setSheet("subtitles");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, goTo, sheet]);
+  }, [active, ep, goTo, sheet]);
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-black">
@@ -125,7 +136,8 @@ export function Player(p: Props) {
             index={i}
             p={p}
             ep={e}
-            active={i === active && !sheet}
+            active={i === active && (!sheet || sheet === "subtitles")}
+            subtitle={trackFor(e)}
             near={Math.abs(i - active) <= 1}
             muted={muted}
             setMuted={setMuted}
@@ -185,6 +197,17 @@ export function Player(p: Props) {
                     requestAnimationFrame(() => goTo(i, false));
                   }}
                 />
+              ) : sheet === "subtitles" ? (
+                <SubtitlesSheet
+                  tracks={ep.subtitles}
+                  current={trackFor(ep)?.lang ?? null}
+                  spoken={p.spoken}
+                  pick={(lang) => {
+                    subs.choose(lang, p.spoken);
+                    track("subtitles_changed", { seriesId: p.series.id, episodeId: ep.id, lang: lang ?? "off" });
+                    setSheet(null);
+                  }}
+                />
               ) : (
                 <Comments
                   key={ep.id}
@@ -212,17 +235,18 @@ export function Player(p: Props) {
 
 const SPEEDS = [1, 1.25, 1.5, 2];
 
-function Slide({ index, p, ep, active, near, muted, setMuted, inList, setInList, setSheet, setToast, commentCount, onEnded }: {
+function Slide({ index, p, ep, active, subtitle, near, muted, setMuted, inList, setInList, setSheet, setToast, commentCount, onEnded }: {
   index: number;
   p: Props;
   ep: FeedEpisode;
   active: boolean;
+  subtitle: SubtitleTrack | null;
   near: boolean;
   muted: boolean;
   setMuted: (fn: (m: boolean) => boolean) => void;
   inList: boolean;
   setInList: (b: boolean) => void;
-  setSheet: (s: "episodes" | "comments") => void;
+  setSheet: (s: Sheet) => void;
   setToast: (s: string) => void;
   commentCount: number;
   onEnded: () => void;
@@ -442,6 +466,7 @@ function Slide({ index, p, ep, active, near, muted, setMuted, inList, setInList,
 
         {/* episode info */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[5] bg-gradient-to-t from-black/85 via-black/35 to-transparent px-4 pb-7 pr-20 pt-24 sm:px-5">
+          {subtitle && near && <SubtitleLine key={subtitle.url} track={subtitle} video={video} active={active} />}
           <p className="text-xs font-semibold uppercase tracking-wider text-flame">Episode {ep.number} of {p.episodes.length}</p>
           <p className="mt-1 text-lg font-semibold leading-tight">{ep.title}</p>
           <p className="mt-1 text-xs text-white/56">{p.series.genres.join(" · ")}</p>
@@ -449,6 +474,11 @@ function Slide({ index, p, ep, active, near, muted, setMuted, inList, setInList,
             <div className="pointer-events-auto mt-3 flex items-center gap-3 text-xs text-white/70">
               <span className="tabular-nums">{formatDuration(Math.floor(time))} / {formatDuration(Math.floor(dur))}</span>
               <button onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} className="rounded-full bg-white/15 px-2 py-0.5 font-semibold" aria-label="Playback speed">{speed}x</button>
+              {ep.subtitles.length > 0 && (
+                <button onClick={() => setSheet("subtitles")} className="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 font-semibold" aria-label={`Subtitles: ${subtitle ? languageName(subtitle.lang) : "off"}`}>
+                  <Subtitles size={14} /> {subtitle ? languageName(subtitle.lang) : "Subtitles off"}
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -535,7 +565,7 @@ function Btn({ onClick, label, children, count }: { onClick: () => void; label: 
 
 function Rail({ p, ep, liked, likes, commentCount, inList, like, setInList, setSheet, setToast }: {
   p: Props; ep: FeedEpisode; liked: boolean; likes: number; commentCount: number; inList: boolean; like: () => void;
-  setInList: (b: boolean) => void; setSheet: (s: "episodes" | "comments") => void; setToast: (s: string) => void;
+  setInList: (b: boolean) => void; setSheet: (s: Sheet) => void; setToast: (s: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
   return (

@@ -10,6 +10,7 @@ import {
   serial,
   real,
 } from "drizzle-orm/pg-core";
+import type { SubtitleTrack } from "../languages";
 
 /* ───────────── Auth (Better Auth) ───────────── */
 
@@ -115,7 +116,8 @@ export const episode = pgTable(
     videoUrl: text("video_url").notNull(),
     thumbnail: text("thumbnail"),
     synopsis: text("synopsis").notNull().default(""),
-    subtitleUrl: text("subtitle_url"),
+    subtitleUrl: text("subtitle_url"), // replaced by `subtitles` (migration 0011 copied it over)
+    subtitles: jsonb("subtitles").$type<SubtitleTrack[]>().notNull().default([]), // one file per language
     status: text("status").notNull().default("published"), // draft | published
     releaseAt: timestamp("release_at"), // hidden from viewers until then
     notified: boolean("notified").notNull().default(true),
@@ -475,7 +477,7 @@ export const prefs = pgTable("user_prefs", {
     .references(() => user.id, { onDelete: "cascade" }),
   autoplayNext: boolean("autoplay_next").notNull().default(true),
   autoplayPreviews: boolean("autoplay_previews").notNull().default(true),
-  subtitles: boolean("subtitles").notNull().default(false),
+  subtitles: boolean("subtitles"), // null = never chosen, the browser language decides
   dataSaver: boolean("data_saver").notNull().default(false),
   emailNewEpisodes: boolean("email_new_episodes").notNull().default(true),
   emailOffers: boolean("email_offers").notNull().default(false),

@@ -78,6 +78,13 @@
       "when": 1796450323983,
       "tag": "0010_founder_campaign",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798200701876,
+      "tag": "0011_subtitle_languages",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ import { RemindButton } from "@/components/app/remind-button";
 import { getSeries, listSeries, viewerState, withMatch } from "@/lib/catalog";
 import { getViewer } from "@/lib/session";
 import { getWallet } from "@/lib/wallet";
+import { languageName, sortTracks, spokenLang } from "@/lib/languages";
 import { formatDuration, compact } from "@/lib/utils";
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb, schema as dbs } from "@/lib/db";
@@ -48,6 +49,8 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
     .slice(0, 10);
   const soon = series.status !== "published" && !preview;
   const upcoming = data.upcoming;
+  // every language at least one episode has
+  const subtitles = sortTracks([...new Set(eps.flatMap((e) => e.subtitles.map((t) => t.lang)))].map((lang) => ({ lang })), spokenLang(series.language));
 
   return (
     <div>
@@ -83,6 +86,11 @@ export default async function SeriesPage({ params, searchParams }: { params: Pro
               <p className="mt-3 text-sm text-white/56">
                 Based on a true story by{" "}
                 <Link href={`/stories/${basedOn.slug}`} className="text-white/90 underline-offset-2 hover:underline">{basedOn.author.name}</Link>
+              </p>
+            )}
+            {subtitles.length > 0 && (
+              <p className="mt-3 text-sm text-white/56">
+                Subtitles: <span className="text-white/90">{subtitles.map((t) => languageName(t.lang)).join(", ")}</span>
               </p>
             )}
             {series.cast.length > 0 && (
